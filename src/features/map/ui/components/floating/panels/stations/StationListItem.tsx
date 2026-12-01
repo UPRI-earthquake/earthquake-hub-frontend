@@ -11,9 +11,10 @@ import { Station } from '../../../../../types/station';
  */
 interface StationListItemProps {
   station: Station;
+  onClick?: () => void;
 }
 
-export default function StationListItem({ station }: StationListItemProps) {
+export default function StationListItem({ station, onClick }: StationListItemProps) {
   const code = station.code || '-';
   const name = station.description || 'Unnamed station';
   const netRaw = station.network || 'AM';
@@ -87,15 +88,10 @@ export default function StationListItem({ station }: StationListItemProps) {
       }
     } catch (_) {}
   };
-  const onClick = () => {
-    flyTo();
+  const handleClick = () => {
     if (!isSelected) {
       const id = `station:${code}`;
       dispatch({ type: 'SELECT', payload: id });
-      try {
-        const ev = new CustomEvent('selection:fromList', { detail: { id } });
-        window.dispatchEvent(ev);
-      } catch (_) {}
     }
     else dispatch({ type: 'DESELECT' });
     if (!isSelected) {
@@ -108,6 +104,8 @@ export default function StationListItem({ station }: StationListItemProps) {
         });
       } catch (_) {}
     }
+
+    onClick?.();
   };
 
   // Auto-scroll is handled globally from Sidebar when selecting a marker.
@@ -119,7 +117,7 @@ export default function StationListItem({ station }: StationListItemProps) {
       role="button"
       /* Make the row keyboard-focusable for accessibility */
       tabIndex={0}
-      onClick={onClick}
+      onClick={handleClick}
       onKeyDown={(e) => {
         // Activate on Enter/Space to match button behavior
         if (e.key === 'Enter' || e.key === ' ') {

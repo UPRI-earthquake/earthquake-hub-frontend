@@ -20,15 +20,12 @@ import { useStore } from "react-redux";
 
 
 export interface EarthquakePopupRef {
-  open: (eartquake: EarthquakeShortInfo) => void;
+  open: (earthquake: EarthquakeShortInfo) => void;
 }
 
 
 const EarthquakePopup = forwardRef<EarthquakePopupRef>(function EarthquakePopup(_props, ref) {
   const [ earthquakePopup, setEarthquakePopup ] = useState<EarthquakeShortInfo>();
-  const popupAutoPanPadding = usePopupAutoPanPadding();
-  const { topLeft: popupPaddingTopLeft, bottomRight: popupPaddingBottomRight } =
-    popupAutoPanPadding || DEFAULT_POPUP_AUTOPAN;
   const map = useMap();
   const store = useStore();
   const popupParentRef = useRef<LeafletMarker>(null);
@@ -37,39 +34,17 @@ const EarthquakePopup = forwardRef<EarthquakePopupRef>(function EarthquakePopup(
     if (earthquakePopup) popupParentRef.current?.openPopup();
   }, [earthquakePopup]);
 
-  useEffect(() => {
-    if (!earthquakePopup) return;
-
-    const marker = popupParentRef.current;
-    const position = marker?.getLatLng();
-    if (!position) return;
-
-    const popupHeight = 250;
-    const popupWidth = 300;
-
-    const timer = window.setTimeout(() => {
-      if (!marker.isPopupOpen()) return;
-
-      map.panInside(position, {
-        paddingTopLeft: [
-          popupPaddingTopLeft[0] + popupWidth/2, 
-          popupPaddingTopLeft[1] + popupHeight
-        ],
-        paddingBottomRight: [
-          popupPaddingBottomRight[0] + popupWidth/2, 
-          popupPaddingBottomRight[1]
-        ],
-      });
-    }, 200);
-
-    return () => window.clearTimeout(timer);
-  }, [earthquakePopup, map, popupPaddingTopLeft, popupPaddingBottomRight]);
-
   useImperativeHandle(ref, () => ({
     open: (earthquake: EarthquakeShortInfo) => {
       setEarthquakePopup({ ...earthquake });
     }
   }), []);
+
+  // Fly to marker whenever popup changes location
+  useEffect(() => {
+    if(!earthquakePopup) return;
+    map.flyTo([ earthquakePopup.latitude_value, earthquakePopup.longitude_value ], 9);
+  }, [map, earthquakePopup]);
 
   return !!earthquakePopup ? (<Marker
     ref={popupParentRef}

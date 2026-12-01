@@ -21,15 +21,10 @@ interface StationMarkerPopupProps {
 
 
 export default function StationMarkerPopup({ station, setMarkerTheme }: StationMarkerPopupProps) {
-  
-
   return (<Popup
     key={`station-popup-${station.code}`}
     className={styles.popUp}
-    autoPan
-    // autoPanPaddingTopLeft={popupPaddingTopLeft}
-    // autoPanPaddingBottomRight={popupPaddingBottomRight}
-  >
+    autoPan={false}>
     <PopupContent station={station} setMarkerTheme={setMarkerTheme} />
     
   </Popup>);

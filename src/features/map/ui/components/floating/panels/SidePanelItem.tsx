@@ -15,6 +15,7 @@ interface SidePanelItemProps {
   subDescription: string;
   last_modification: string;
   depthKm: number;
+  onClick?: () => void;
 }
 
 export default function SidePanelItem({
@@ -24,6 +25,7 @@ export default function SidePanelItem({
   subDescription,
   last_modification,
   depthKm,
+  onClick
 }: SidePanelItemProps) {
   // Change state when clicked, to tell EventMarker (with same publicID)
   const dispatch = useDispatch();
@@ -33,10 +35,6 @@ export default function SidePanelItem({
     if (selectedEvent !== publicID) {
       devlog('dispatch select');
       dispatch({ type: 'SELECT', payload: publicID });
-      try {
-        const ev = new CustomEvent('selection:fromList', { detail: { id: publicID } });
-        window.dispatchEvent(ev);
-      } catch (_) {}
       try {
         const magValue = Number(title);
         trackEvent('event_select', {
@@ -49,6 +47,8 @@ export default function SidePanelItem({
       devlog('dispatch deselect');
       dispatch({ type: 'DESELECT' });
     }
+
+    onClick?.();
   }
 
   // Animation

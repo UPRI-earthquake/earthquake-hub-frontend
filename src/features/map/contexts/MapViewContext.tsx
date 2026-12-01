@@ -4,6 +4,7 @@ import StationsDataHandler from "../data/local/StationsDataHandler";
 import EarthquakesDataHandler from "../data/local/EarthquakesDataHandler";
 import SSEStreamHandler from "../data/local/SSEStreamHandler";
 import { EarthquakesProvider } from "./EarthquakesContext";
+import { StationsProvider } from "./StationsContext";
 
 
 interface MapViewContextType {
@@ -49,8 +50,10 @@ export function MapViewProvider({ children }: { children: React.ReactNode}) {
     earthquakesDataHandler,
     vectorRenderer,
   }}>
-    <EarthquakesProvider>
-      {children}  
-    </EarthquakesProvider>
+    <StationsProvider>
+      <EarthquakesProvider>
+        {children}  
+      </EarthquakesProvider>
+    </StationsProvider>
   </MapViewContext.Provider>);
 }

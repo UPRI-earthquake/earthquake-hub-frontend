@@ -4,16 +4,16 @@ import { lazy, Suspense, useRef } from "react";
 import { ATTRIBUTIONS } from "@/config/attribution";
 import usePopupAutoPanPadding from "../../../../../hooks/usePopupAutoPanPadding";
 import useEarthquakes from "../../../../../hooks/useEarthquakes";
-import EarthquakePopup, { EarthquakePopupRef } from "../popups/EarthquakePopup";
+import EarthquakePopup from "../popups/EarthquakePopup";
 
 const EventMarkers = lazy(() => import('../markers/EventMarkers'));
 
 export default function EarthquakesLayer() {
   const popupAutoPanPadding = usePopupAutoPanPadding();
-  const { earthquakes, filters } = useEarthquakes();
+  const { earthquakes, filters, popupRef, showEarthquakePopup } = useEarthquakes();
   const eventScope = filters.scope;
 
-  const popupRef = useRef<EarthquakePopupRef>();
+  
 
 
   return (<LayersControl.Overlay checked name="Earthquakes">
@@ -29,7 +29,7 @@ export default function EarthquakesLayer() {
             sseEnabled
             datasetKey={eventScope}
             popupAutoPanPadding={popupAutoPanPadding}
-            onClick={(earthquake) => popupRef.current?.open(earthquake)}
+            onClick={(earthquake) => showEarthquakePopup(earthquake.publicID)}
           />
         </Suspense>
 
