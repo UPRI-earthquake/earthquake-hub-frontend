@@ -62,8 +62,8 @@
     <link rel="dns-prefetch" href="//a.basemaps.cartocdn.com" />
     <link rel="preconnect" href="https://a.basemaps.cartocdn.com" crossorigin />
     <title>Latest Earthquakes</title>
-    <!-- Google Analytics (GA4) with Consent Mode v2; loads only when GA IDs are present -->
-    <script>
+    <!-- Google Analytics (GA4) with Consent Mode v2; loads only when a GA ID is present -->
+    <script type="module">
       (function () {
         try {
           window.dataLayer = window.dataLayer || [];
@@ -79,14 +79,7 @@
             wait_for_update: 500
           });
 
-          // Choose measurement ID based on environment similar to backend host selection
-          var env = (window.ENV || {});
-          var midProd = env.REACT_APP_GA_MEASUREMENT_ID || '';
-          var midDev = env.REACT_APP_GA_MEASUREMENT_ID_DEV || '';
-          var host = (location.hostname || '').toLowerCase();
-          var prodHost = (env.REACT_APP_PRODUCTION_HOSTNAME || 'earthquake.up.edu.ph').toLowerCase();
-          var isProdDomain = host === prodHost;
-          var mid = isProdDomain ? midProd : (midDev || midProd);
+          const mid = import.meta.env.VITE_APP_GA_MEASUREMENT_ID;
 
           if (mid) {
             gtag('js', new Date());

@@ -11,8 +11,7 @@ export default function ConsentBanner() {
 
   useEffect(() => {
     try {
-      const env = (typeof window !== 'undefined' && window["ENV"]) || {};
-      const hasId = Boolean(env.REACT_APP_GA_MEASUREMENT_ID || env.REACT_APP_GA_MEASUREMENT_ID_DEV);
+      const hasId = Boolean(import.meta.env.VITE_APP_GA_MEASUREMENT_ID);
       const granted = (typeof window !== 'undefined' && window.localStorage && window.localStorage.getItem('ehub_ga_consent')) === 'granted';
       setVisible(hasId && !granted);
     } catch (_) {}
@@ -25,23 +24,25 @@ export default function ConsentBanner() {
       <div className={styles.text}>
         We use anonymized analytics to improve Earthquake Hub. No personally identifiable information is collected.
       </div>
-      <button
-        className={`${styles.btn} ${styles.accept}`}
-        onClick={() => {
-          try {
-            if (typeof window !== 'undefined' && typeof window["acceptAnalytics"] === 'function') {
-              window["acceptAnalytics"]();
-            }
-            window.localStorage && window.localStorage.setItem('ehub_ga_consent', 'granted');
-          } catch (_) {}
-          setVisible(false);
-        }}
-      >
-        Accept analytics
-      </button>
-      <button className={`${styles.btn} ${styles.later}`} onClick={() => setVisible(false)}>
-        Maybe later
-      </button>
+      <div className={styles.btnGroup}>
+        <button
+          className={`${styles.btn} ${styles.accept}`}
+          onClick={() => {
+            try {
+              if (typeof window !== 'undefined' && typeof window["acceptAnalytics"] === 'function') {
+                window["acceptAnalytics"]();
+              }
+              window.localStorage && window.localStorage.setItem('ehub_ga_consent', 'granted');
+            } catch (_) {}
+            setVisible(false);
+          }}
+        >
+          Accept analytics
+        </button>
+        <button className={`${styles.btn} ${styles.later}`} onClick={() => setVisible(false)}>
+          Maybe later
+        </button>
+      </div>
     </div>
   );
 }
