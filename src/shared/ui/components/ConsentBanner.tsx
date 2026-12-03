@@ -11,8 +11,7 @@ export default function ConsentBanner() {
 
   useEffect(() => {
     try {
-      const env = (typeof window !== 'undefined' && window["ENV"]) || {};
-      const hasId = Boolean(env.REACT_APP_GA_MEASUREMENT_ID || env.REACT_APP_GA_MEASUREMENT_ID_DEV);
+      const hasId = Boolean(import.meta.env.VITE_APP_GA_MEASUREMENT_ID);
       const granted = (typeof window !== 'undefined' && window.localStorage && window.localStorage.getItem('ehub_ga_consent')) === 'granted';
       setVisible(hasId && !granted);
     } catch (_) {}
