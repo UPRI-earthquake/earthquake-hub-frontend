@@ -9,11 +9,12 @@ interface EventsListProps {
   filters: EarthquakesDataFilter;
   sort: { by: string; order: string; };
   loading: boolean;
+  onItemClick?: (publicID: string) => void;
 }
 
 
-export default function EventsList({ events, filters, sort, loading }: EventsListProps) {
-  const items = useMemo(
+export default function EventsList({ events, filters, sort, loading, onItemClick }: EventsListProps) {
+  const items = useMemo<EarthquakeShortInfo[]>(
     () => filterAndSortEvents(events || [], filters, sort),
     [events, filters, sort],
   );
@@ -42,18 +43,21 @@ export default function EventsList({ events, filters, sort, loading }: EventsLis
     );
   }
 
-  return items.map((item) => (
-    <SidePanelItem
-      key={item.publicID}
-      publicID={item.publicID}
-      title={magText(item.magnitude_value)}
-      depthKm={item.depth_value}
-      description={
-        item.place && !['Unavailable', 'Unable to geocode', ''].includes(item.place)
-          ? item.place : ''
-      }
-      subDescription={moment(item.OT).fromNow()}
-      last_modification={item.last_modification}
-    />
-  ));
+  return <>{
+    items.map((item) => (
+      <SidePanelItem
+        key={item.publicID}
+        publicID={item.publicID}
+        title={magText(item.magnitude_value)}
+        depthKm={item.depth_value}
+        description={
+          item.place && !['Unavailable', 'Unable to geocode', ''].includes(item.place)
+            ? item.place : ''
+        }
+        subDescription={moment(item.OT).fromNow()}
+        last_modification={item.last_modification}
+        onClick={() => onItemClick?.(item.publicID)}
+      />
+    ))  
+  }</>;
 }

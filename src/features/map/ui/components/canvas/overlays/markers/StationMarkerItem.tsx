@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useRef, useMemo } from 'react';
+import React, { useEffect, useState, useRef, useMemo, useCallback } from 'react';
 import { Marker, useMap } from 'react-leaflet';
 import { DivIcon } from 'leaflet';
 import styles from '../../../../styles/canvas/overlays/markers/StationMarkerItem.module.css';
@@ -12,6 +12,7 @@ import StationMarkerPopup from '../popups/StationMarkerPopup';
 import useMapView from '@/features/map/hooks/useMapView';
 import { isLatest } from '@/shared/utils/duration';
 import { Station } from '@/features/map/types/station';
+import useStations from '@/features/map/hooks/useStations';
 /**
  * Single station marker with real-time miniseed plot via DataLink WebSocket.
  */
@@ -25,6 +26,7 @@ export default function StationMarkerItem({
   station: initialStationData
 }: StationMarkerItemProps) {
 
+  const { markerRefs } = useStations();
   const [ station, setStationData ] = useState<Station>(initialStationData);
   const { network, code, latitude, longitude, description, activity, status } = station;
 
@@ -41,23 +43,7 @@ export default function StationMarkerItem({
 
     const stationUpdateListener = stationsDataHandler.addStationEventListener(code, "update", ({ station }) => {
       setStationData(station);
-      
-
-      // // Also update marker activity color based on current status
-      // const next = toMarkerActivity(station.activity || station.status as any);
-      // setMarkerActivity((prev) => {
-      //   if (prev && prev !== next) {
-      //     const cls = next === 'active' ? 'pulse-online' : 'pulse-offline';
-      //     setMarkerPulse(cls);
-      //     try { if (markerPulseTimerRef.current) clearTimeout(markerPulseTimerRef.current); } catch (_) {}
-      //     markerPulseTimerRef.current = setTimeout(() => setMarkerPulse(null), 4500);
-      //   }
-      //   return next;
-      // });
-
     });
-
-    
 
     return (() => {
       stationsDataHandler.removeStationEventListener(code, "update", stationUpdateListener);
@@ -124,7 +110,8 @@ export default function StationMarkerItem({
     iconSize: [25, 25],
   });
 
-  const handleStationClick = async () => {
+  const handleStationPopupOpen = async () => {
+    flyToMarker();
     try { const el = map && map.getContainer && map.getContainer(); el && el.classList.add('hide-marker-tooltips'); } catch (_) {}
     // Ensure map UI panels (Layers/Legend) collapse when a popup opens
     try { window.dispatchEvent(new CustomEvent('ui:popup:open')); } catch (_) {}
@@ -132,17 +119,24 @@ export default function StationMarkerItem({
     stationsDataHandler.reloadStationStatus(code, network);
   };
 
-
-
   const dispatch = useDispatch();
   const markerDesc = String(description || '').trim();
   const markerTitle = markerDesc
     ? `Station ${code} - ${markerDesc}`
     : `Station ${code}`;
 
+  const flyToMarker = useCallback(() => {
+    map.flyTo([ station.latitude, station.longitude ], 9);
+  }, [station, map]);
+
 
   return (
     <Marker
+      key={`station-marker-${station.code}`}
+      ref={(el) => {
+        if(el) markerRefs.current.set(station.code, el);
+        else markerRefs.current.delete(station.code);
+      }}
       position={[ latitude, longitude ]}
       icon={divTriangle}
       zIndexOffset={zIndexOffset}
@@ -166,7 +160,7 @@ export default function StationMarkerItem({
         },
         // Fetch status and start graph whenever the popup actually opens
         // (works for both map-click and programmatic open from sidebar)
-        popupopen: handleStationClick,
+        popupopen: handleStationPopupOpen,
       }}
     >
       <StationMarkerPopup 

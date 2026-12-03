@@ -53,8 +53,9 @@ export default class StationsDataHandler {
   private eventTarget = new TypedEventTarget<GeneralStationsEventsMap>();
   private stationEventTargets: { [stationCode: string]: TypedEventTarget<StationEventsMap> } = {};
 
-  async reloadStations() {
-    const rawStationsData = await this.remote.fetchAllStations();
+  async reloadStations(signal?: AbortSignal) {
+    const rawStationsData = await this.remote.fetchAllStations(signal);
+    if (signal?.aborted) return this.getAllStations();
     this.store.stations.splice(0, this.store.stations.length);
     for(const station of rawStationsData) {
       this.store.stations.push(station);
@@ -62,6 +63,11 @@ export default class StationsDataHandler {
 
     const allStations = this.getAllStations();
     this.emitEvent(new GeneralStationsUpdateListEvent(allStations));
+
+    // Update instances of each station
+    for(const station of allStations) {
+      this.emitStationEvent(station.code, new StationUpdateEvent({ ...station }));
+    }
 
     return allStations;
   }
@@ -103,19 +109,35 @@ export default class StationsDataHandler {
     return stationData ? {...stationData} : null;
   }
 
-  async reloadStationStatus(stationCode: string, network: string) {
-    const rawStationsStatus = await this.remote.getStationStatus(stationCode, network);
-    if(!rawStationsStatus) return;
+  async reloadStationStatus(stationCode: string, network: string, signal?: AbortSignal) {
+    const rawStationsStatus = await this.remote.getStationStatus(stationCode, network, signal);
+    if (!rawStationsStatus || signal?.aborted) return;
 
     this.setStationStatus(stationCode, 
       rawStationsStatus.activity, 
       rawStationsStatus.status as StationStatus, 
-      rawStationsStatus.statusSince);
+      rawStationsStatus.statusSince ?? rawStationsStatus.activityToggleTime);
   }
 
-  private setStationStatus(stationCode: string, activity: StationActivity, status: StationStatus, statusSince: string) {
+  async reloadUnversionedStationStatus(stationCode: string, signal: AbortSignal) {
+    const station = this.getStation(stationCode);
+    if (station && !Number.isFinite(this.getStationStatusVersion(station))) {
+      await this.reloadStationStatus(stationCode, station.network, signal);
+    }
+  }
+
+  private getStationStatusVersion(station: Station) {
+    const statusSince = Date.parse(station.statusSince ?? "");
+    return Number.isFinite(statusSince) ? statusSince : Date.parse(station.activityToggleTime ?? "");
+  }
+
+  private setStationStatus(stationCode: string, activity: StationActivity, status: StationStatus, statusSince?: string) {
     const stationData = this.store.stations.find(s => s.code === stationCode);
     if(!stationData) return;
+    const currentVersion = this.getStationStatusVersion(stationData);
+    const incomingVersion = Date.parse(statusSince ?? "");
+    if (Number.isFinite(currentVersion) && !(incomingVersion > currentVersion)) return;
+    const activityChanged = stationData.activity !== activity;
 
     stationData.activity = activity;
     stationData.status = status;
@@ -123,6 +145,7 @@ export default class StationsDataHandler {
 
     // Notify listeners
     this.emitStationEvent(stationCode, new StationUpdateEvent({ ...stationData }));
+    if (activityChanged) this.emitEvent(new GeneralStationsUpdateListEvent(this.getAllStations()));
   }
 
   receivePickFromStream(stationCode: string, timestamp: string) {

@@ -13,7 +13,8 @@ export default function EventsPanel() {
   const {
     earthquakes,
     filters, updateFilters,
-    isLoading
+    isLoading,
+    showEarthquakePopup
   } = useEarthquakes();
 
   const { scope, searchText } = filters;
@@ -31,6 +32,10 @@ export default function EventsPanel() {
     minDate: initialRange.startDate,
     maxDate: initialRange.endDate,
   });
+
+  const handleItemClick = (publicID: string) => {
+    showEarthquakePopup(publicID);
+  };
 
   const clampMag = (value) => {
     const n = parseFloat(value);
@@ -309,7 +314,12 @@ export default function EventsPanel() {
     <Sidebar scrollResetKey={scrollKey} className="panelCard">
       {header}
       <div className={styles.listArea}>
-        <EventsList events={earthquakes} filters={filters} sort={sort} loading={isLoading} />
+        <EventsList 
+          events={earthquakes} 
+          filters={filters} 
+          sort={sort} 
+          loading={isLoading}
+          onItemClick={handleItemClick} />
       </div>
     </Sidebar>
   );

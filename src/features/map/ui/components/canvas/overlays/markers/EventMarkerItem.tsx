@@ -33,68 +33,8 @@ function EventMarkerItem({
   const map = useMap();
   
   const dispatch = useDispatch();
-  const selectedEvent = useSelector((state) => state);
   
   const markerRef = useRef(null);
-  const prevSelectedRef = useRef(null);
-  // Track origin of selection to control flyTo animation
-  const selectionOriginRef = useRef<{ id: string, type: string }>({ type: 'unknown', id: null });
-  useEffect(() => {
-    const onSelFromMarker = (e) => {
-      try {
-        const id = e && e.detail && e.detail.id;
-        selectionOriginRef.current = { type: 'marker', id: id || null };
-      } catch (_) {}
-    };
-    const onSelFromList = (e) => {
-      try {
-        const id = e && e.detail && e.detail.id;
-        selectionOriginRef.current = { type: 'list', id: id || null };
-      } catch (_) {}
-    };
-    window.addEventListener('selection:fromMarker', onSelFromMarker);
-    window.addEventListener('selection:fromList', onSelFromList);
-    return () => {
-      window.removeEventListener('selection:fromMarker', onSelFromMarker);
-      window.removeEventListener('selection:fromList', onSelFromList);
-    };
-  }, []);
-  const centerAndPopupEvent = useCallback(
-    (selectedEventId) => {
-      if (!map) return;
-
-      const marker = markerRef.current;
-      // On select: center and open this marker's popup
-      if (selectedEventId === publicID) {
-        // Only animate when selection originated from the list, not from marker
-        const origin = selectionOriginRef.current;
-        if (hasValidCoords) {
-          if (!(origin.type === 'marker' && origin.id === publicID)) {
-            map.flyTo([lat, lng], 9);
-          }
-        }
-        if (marker && typeof marker.openPopup === 'function') {
-          try { window["__openBySidebar"] = true; } catch (_) {}
-          marker.openPopup();
-          try {
-            // Reset the flag on next tick so user-driven opens are not affected
-            setTimeout(() => { try { window["__openBySidebar"] = false; } catch (_) {} }, 0);
-          } catch (_) {}
-        }
-      } else if (prevSelectedRef.current === publicID) {
-        // On deselect (or selection changed away from this id): close the popup
-        if (marker && typeof marker.closePopup === 'function') {
-          marker.closePopup();
-        }
-      }
-      // update previous selection tracker after handling
-      prevSelectedRef.current = selectedEventId;
-    },
-    [map, publicID, lat, lng, hasValidCoords],
-  );
-  useEffect(() => {
-    centerAndPopupEvent(selectedEvent);
-  }, [selectedEvent, centerAndPopupEvent]);
 
   // Animation
   const animate = isActive;
