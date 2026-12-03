@@ -38,27 +38,28 @@ export function MapViewProvider({ children }: { children: React.ReactNode}) {
 
   useEffect(() => {
     let cancelled = false;
-    let streamHandler: SSEStreamHandler | undefined;
+    const streamHandler = new SSEStreamHandler({
+      stations: stationsDataHandler,
+      earthquakes: earthquakesDataHandler,
+    });
 
     async function initialize() {
       stationsDataHandler.setStatus({ isLoading: true, isPending: true });
+      earthquakesDataHandler.setStatus({ isLoading: true, isPending: true });
       try {
-        await earthquakesDataHandler.reloadEarthquakes();
+        await streamHandler.initialize();
         if (cancelled) return;
 
-        await stationsDataHandler.reloadStations();
-        if (cancelled) return;
-
-        streamHandler = new SSEStreamHandler({
-          stations: stationsDataHandler,
-          earthquakes: earthquakesDataHandler,
-        });
         earthquakesDataHandler.startTrackingActiveEarthquakes();
         setInitialization({ attempt, status: "ready" });
       } catch {
+        streamHandler.destroy();
         if (!cancelled) setInitialization({ attempt, status: "error" });
       } finally {
-        if (!cancelled) stationsDataHandler.setStatus({ isLoading: false, isPending: false });
+        if (!cancelled) {
+          stationsDataHandler.setStatus({ isLoading: false, isPending: false });
+          earthquakesDataHandler.setStatus({ isLoading: false, isPending: false });
+        }
       }
     }
 
@@ -66,7 +67,7 @@ export function MapViewProvider({ children }: { children: React.ReactNode}) {
 
     return () => {
       cancelled = true;
-      streamHandler?.destroy();
+      streamHandler.destroy();
       earthquakesDataHandler.destroy();
     };
   }, [attempt, earthquakesDataHandler, stationsDataHandler]);

@@ -83,16 +83,17 @@ export default class EarthquakesDataHandler {
     }, 1000);
   }
 
-  async reloadEarthquakes() {
+  async reloadEarthquakes(signal?: AbortSignal) {
     this.setStatus({ isLoading: true });
     try {
-      const rawEarthquakesData = await this.remote.fetchEarthquakes(this.filters);
+      const rawEarthquakesData = await this.remote.fetchEarthquakes(this.filters, signal);
+      if (signal?.aborted) return this.getEarthquakes();
       this.store.earthquakes.splice(0, this.store.earthquakes.length);
       for (const earthquake of rawEarthquakesData) {
         this.store.earthquakes.push(earthquake);
       }
     } finally {
-      this.setStatus({ isLoading: false, isPending: false });
+      if (!signal?.aborted) this.setStatus({ isLoading: false, isPending: false });
     }
 
     const allEarthquakes = this.getEarthquakes();
@@ -141,7 +142,9 @@ export default class EarthquakesDataHandler {
     
     if(existingIndex >= 0) {
       // Ignore updates if data is stale
-      if(earthquakeData.last_modification.localeCompare(this.store.earthquakes[existingIndex].last_modification) <= 0) return;
+      const incomingVersion = Date.parse(earthquakeData.last_modification);
+      const currentVersion = Date.parse(this.store.earthquakes[existingIndex].last_modification);
+      if (Number.isFinite(currentVersion) && !(incomingVersion > currentVersion)) return;
 
       this.store.earthquakes[existingIndex] = earthquakeData;
     } else {

@@ -18,6 +18,21 @@ function BasemapControl() {
   return <button onClick={() => setActiveBase('default')}>{activeBase}</button>;
 }
 
+function mockEventSource() {
+  const streams = [];
+  const EventSource = vi.fn(function () {
+    const stream = Object.assign(new EventTarget(), { close: vi.fn() });
+    streams.push(stream);
+    return stream;
+  });
+  vi.stubGlobal('EventSource', EventSource);
+  return { EventSource, streams };
+}
+
+function sendStreamEvent(stream, name, data) {
+  stream.dispatchEvent(new MessageEvent(name, { data: JSON.stringify(data) }));
+}
+
 afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
@@ -27,12 +42,7 @@ test('keeps one stream and interval across a basemap change and disposes both on
   vi.spyOn(RemoteEarthquakesDataHandler.prototype, 'fetchEarthquakes').mockResolvedValue([]);
   vi.spyOn(RemoteStationsDataHandler.prototype, 'fetchAllStations').mockResolvedValue([]);
 
-  const close = vi.fn();
-  const EventSource = vi.fn(function () {
-    this.addEventListener = vi.fn();
-    this.close = close;
-  });
-  vi.stubGlobal('EventSource', EventSource);
+  const { EventSource, streams } = mockEventSource();
   const setIntervalSpy = vi.spyOn(globalThis, 'setInterval');
   const clearIntervalSpy = vi.spyOn(globalThis, 'clearInterval');
 
@@ -44,7 +54,8 @@ test('keeps one stream and interval across a basemap change and disposes both on
       </MapViewProvider>
     </QueryClientProvider>,
   );
-  await act(async () => {});
+  const [stream] = streams;
+  await act(async () => { stream.dispatchEvent(new Event('open')); });
 
   expect(EventSource).toHaveBeenCalledTimes(1);
   expect(setIntervalSpy).toHaveBeenCalledTimes(1);
@@ -54,21 +65,21 @@ test('keeps one stream and interval across a basemap change and disposes both on
   expect(screen.getByRole('button', { name: 'default' })).toBeInTheDocument();
   expect(EventSource).toHaveBeenCalledTimes(1);
   expect(setIntervalSpy).toHaveBeenCalledTimes(1);
-  expect(close).not.toHaveBeenCalled();
+  expect(stream.close).not.toHaveBeenCalled();
   expect(clearIntervalSpy).not.toHaveBeenCalledWith(interval);
 
   unmount();
-  expect(close).toHaveBeenCalledTimes(1);
+  expect(stream.close).toHaveBeenCalledTimes(1);
   expect(clearIntervalSpy).toHaveBeenCalledWith(interval);
 });
 
-test.each(['earthquake', 'station'])('retries map initialization after the %s snapshot fails', async (failedSnapshot) => {
+test.each(['earthquake', 'station', 'connection'])('retries map initialization after a %s failure', async (failure) => {
   const fetchEarthquakes = vi.spyOn(RemoteEarthquakesDataHandler.prototype, 'fetchEarthquakes').mockResolvedValue([]);
   const fetchStations = vi.spyOn(RemoteStationsDataHandler.prototype, 'fetchAllStations').mockResolvedValue([]);
   const networkError = new Error('Network unavailable');
-  if (failedSnapshot === 'earthquake') {
+  if (failure === 'earthquake') {
     fetchEarthquakes.mockRejectedValueOnce(networkError);
-  } else {
+  } else if (failure === 'station') {
     fetchEarthquakes.mockResolvedValueOnce([]);
     fetchStations.mockRejectedValueOnce(networkError);
   }
@@ -76,38 +87,132 @@ test.each(['earthquake', 'station'])('retries map initialization after the %s sn
   const retrySnapshot = new Promise((resolve) => { finishRetry = resolve; });
   fetchEarthquakes.mockReturnValueOnce(retrySnapshot);
 
-  const EventSource = vi.fn(function () {
-    this.addEventListener = vi.fn();
-    this.close = vi.fn();
-  });
-  vi.stubGlobal('EventSource', EventSource);
+  const { EventSource, streams } = mockEventSource();
 
   const client = new QueryClient({ defaultOptions: { queries: { cacheTime: Infinity } } });
   render(<QueryClientProvider client={client}><MapViewProvider><MapView /></MapViewProvider></QueryClientProvider>);
+  const [failedStream] = streams;
+  await act(async () => {
+    failedStream.dispatchEvent(new Event(failure === 'connection' ? 'error' : 'open'));
+  });
 
   expect(await screen.findByRole('status')).toHaveTextContent('Unable to load map data.');
   expect(screen.getByTestId('floating-panels').nextElementSibling).toBe(screen.getByRole('status'));
-  expect(EventSource).not.toHaveBeenCalled();
+  expect(failedStream.close).toHaveBeenCalledTimes(1);
 
   fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
   expect(screen.getByRole('button', { name: 'Retry' })).toBeDisabled();
   expect(screen.getByRole('status')).toHaveTextContent('Retrying map data');
-  await act(async () => { finishRetry([]); });
+  const retryStream = streams[1];
+  await act(async () => {
+    retryStream.dispatchEvent(new Event('open'));
+    finishRetry([]);
+  });
 
   expect(screen.queryByRole('status')).not.toBeInTheDocument();
-  expect(fetchEarthquakes).toHaveBeenCalledTimes(2);
-  expect(fetchStations).toHaveBeenCalledTimes(failedSnapshot === 'station' ? 2 : 1);
+  expect(fetchEarthquakes).toHaveBeenCalledTimes(failure === 'connection' ? 1 : 2);
+  expect(fetchStations).toHaveBeenCalledTimes(failure === 'connection' ? 1 : 2);
+  expect(EventSource).toHaveBeenCalledTimes(2);
+  expect(retryStream.close).not.toHaveBeenCalled();
+});
+
+test('initializes from a post-open snapshot and merges updates received while stations load', async () => {
+  const beforeOpen = { publicID: 'before-open', last_modification: '2026-12-01T01:00:00.000Z' };
+  const duringLoad = { publicID: 'during-load', last_modification: '2026-12-01T02:00:00.000Z' };
+  const savedEarthquakes = [];
+  const fetchEarthquakes = vi.spyOn(RemoteEarthquakesDataHandler.prototype, 'fetchEarthquakes')
+    .mockImplementation(async () => [...savedEarthquakes]);
+  let finishStations;
+  const stationSnapshot = new Promise((resolve) => { finishStations = resolve; });
+  const fetchStations = vi.spyOn(RemoteStationsDataHandler.prototype, 'fetchAllStations')
+    .mockReturnValue(stationSnapshot);
+  const fetchStatus = vi.spyOn(RemoteStationsDataHandler.prototype, 'getStationStatus').mockResolvedValue({
+    activity: 'active', status: 'Streaming', statusSince: '2026-12-01T02:00:00.000Z',
+  });
+  const { EventSource, streams } = mockEventSource();
+
+  let mapView;
+  function ReadMapView() {
+    mapView = useMapView();
+    return null;
+  }
+
+  const client = new QueryClient({ defaultOptions: { queries: { cacheTime: Infinity } } });
+  render(<QueryClientProvider client={client}><MapViewProvider><ReadMapView /></MapViewProvider></QueryClientProvider>);
+
+  expect(fetchEarthquakes).not.toHaveBeenCalled();
+  expect(fetchStations).not.toHaveBeenCalled();
+  // The backend saves this earthquake before subscription, so only REST can supply it.
+  savedEarthquakes.push(beforeOpen);
+  const [stream] = streams;
+  await act(async () => { stream.dispatchEvent(new Event('open')); });
+  expect(fetchStations).toHaveBeenCalledTimes(1);
+  expect(mapView.earthquakesDataHandler.getEarthquakes()).toEqual([beforeOpen]);
+  expect(mapView.initializationStatus).toBe('loading');
+
+  sendStreamEvent(stream, 'SC_EVENT', duringLoad);
+  sendStreamEvent(stream, 'SC_EVENT', { ...beforeOpen, last_modification: '2026-12-01T01:30:00+01:00' });
+  sendStreamEvent(stream, 'STATION_STATUS', {
+    station: 'FRESH', activity: 'active', status: 'Streaming', statusSince: '2026-12-01T03:00:00Z',
+  });
+  sendStreamEvent(stream, 'STATION_STATUS', {
+    station: 'STALE', activity: 'inactive', status: 'Not Streaming', statusSince: '2026-12-01T01:00:00Z',
+  });
+  expect(mapView.earthquakesDataHandler.getEarthquakes()).toEqual([beforeOpen]);
+
+  await act(async () => {
+    finishStations([
+      { code: 'FRESH', network: 'AM', activity: 'inactive', statusSince: '2026-12-01T02:00:00Z' },
+      { code: 'STALE', network: 'AM', activity: 'active' },
+    ]);
+  });
+
+  expect(mapView.initializationStatus).toBe('ready');
+  expect(mapView.earthquakesDataHandler.getEarthquakes()).toEqual([beforeOpen, duringLoad]);
+  expect(mapView.stationsDataHandler.getStation('FRESH').activity).toBe('active');
+  expect(mapView.stationsDataHandler.getStation('STALE')).toMatchObject({
+    activity: 'active', statusSince: '2026-12-01T02:00:00.000Z',
+  });
+  expect(fetchStatus).toHaveBeenCalledTimes(1);
+  expect(fetchStatus).toHaveBeenCalledWith('STALE', 'AM', expect.any(AbortSignal));
+  expect(fetchEarthquakes).toHaveBeenCalledTimes(1);
   expect(EventSource).toHaveBeenCalledTimes(1);
+});
+
+test('ignores an unfinished snapshot from a failed attempt after retry', async () => {
+  let finishFailedSnapshot;
+  const failedSnapshot = new Promise((resolve) => { finishFailedSnapshot = resolve; });
+  const fetchEarthquakes = vi.spyOn(RemoteEarthquakesDataHandler.prototype, 'fetchEarthquakes')
+    .mockReturnValueOnce(failedSnapshot).mockResolvedValue([]);
+  vi.spyOn(RemoteStationsDataHandler.prototype, 'fetchAllStations')
+    .mockRejectedValueOnce(new Error('Network unavailable')).mockResolvedValue([]);
+  const { streams } = mockEventSource();
+
+  let mapView;
+  function ReadMapView() {
+    mapView = useMapView();
+    return null;
+  }
+
+  const client = new QueryClient({ defaultOptions: { queries: { cacheTime: Infinity } } });
+  render(<QueryClientProvider client={client}><MapViewProvider><ReadMapView /></MapViewProvider></QueryClientProvider>);
+  await act(async () => { streams[0].dispatchEvent(new Event('open')); });
+  expect(mapView.initializationStatus).toBe('error');
+  expect(fetchEarthquakes.mock.calls[0][1].aborted).toBe(true);
+  expect(streams[0].close).toHaveBeenCalledTimes(1);
+
+  act(() => { mapView.retryInitialization(); });
+  await act(async () => { streams[1].dispatchEvent(new Event('open')); });
+  expect(mapView.initializationStatus).toBe('ready');
+
+  await act(async () => { finishFailedSnapshot([{ publicID: 'cancelled' }]); });
+  expect(mapView.earthquakesDataHandler.getEarthquakes()).toEqual([]);
 });
 
 test('refreshes both snapshots on reconnect and preserves live events on the same stream', async () => {
   const fetchEarthquakes = vi.spyOn(RemoteEarthquakesDataHandler.prototype, 'fetchEarthquakes').mockResolvedValue([]);
   const fetchStations = vi.spyOn(RemoteStationsDataHandler.prototype, 'fetchAllStations').mockResolvedValue([]);
-  const eventSource = new EventTarget();
-  const close = vi.fn();
-  Object.assign(eventSource, { close });
-  const EventSource = vi.fn(function () { return eventSource; });
-  vi.stubGlobal('EventSource', EventSource);
+  const { EventSource, streams } = mockEventSource();
 
   let earthquakesDataHandler;
   function ReadMapHandlers() {
@@ -121,9 +226,8 @@ test('refreshes both snapshots on reconnect and preserves live events on the sam
       <MapViewProvider><ReadMapHandlers /></MapViewProvider>
     </QueryClientProvider>,
   );
-  await act(async () => {});
-
-  eventSource.dispatchEvent(new Event('open'));
+  const [eventSource] = streams;
+  await act(async () => { eventSource.dispatchEvent(new Event('open')); });
   eventSource.dispatchEvent(new Event('error'));
   expect(fetchEarthquakes).toHaveBeenCalledTimes(1);
   expect(fetchStations).toHaveBeenCalledTimes(1);
@@ -137,14 +241,14 @@ test('refreshes both snapshots on reconnect and preserves live events on the sam
   expect(fetchStations).toHaveBeenCalledTimes(2);
 
   const liveEarthquake = { publicID: 'live', last_modification: '2026-12-01T01:00:00Z' };
-  eventSource.dispatchEvent(new MessageEvent('SC_EVENT', { data: JSON.stringify(liveEarthquake) }));
+  sendStreamEvent(eventSource, 'SC_EVENT', liveEarthquake);
   expect(earthquakesDataHandler.getEarthquakes()).toEqual([]);
   const missedEarthquake = { publicID: 'missed', last_modification: '2026-12-01T00:00:00Z' };
   await act(async () => { finishRefresh([missedEarthquake]); });
 
   expect(earthquakesDataHandler.getEarthquakes()).toEqual([missedEarthquake, liveEarthquake]);
   expect(EventSource).toHaveBeenCalledTimes(1);
-  expect(close).not.toHaveBeenCalled();
+  expect(eventSource.close).not.toHaveBeenCalled();
   unmount();
-  expect(close).toHaveBeenCalledTimes(1);
+  expect(eventSource.close).toHaveBeenCalledTimes(1);
 });

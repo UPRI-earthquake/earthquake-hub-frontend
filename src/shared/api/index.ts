@@ -17,13 +17,13 @@ export function getAPIURL(host: APIRequestHost, path?: string) {
 }
 
 export async function sendAPIRequestThrowsException<B = unknown, K = unknown>(options: APIRequestParams<B>): Promise<APIResponse<K>> {
-    const { host, method = "GET", path, params, body, responseType = "json", headers } = options;
+    const { host, method = "GET", path, params, body, responseType = "json", headers, signal } = options;
 
     try {
         const url = getAPIURL(host, path);
 
         const response = await axios<K>({
-            url, method, params,
+            url, method, params, signal,
             ...(body && { data: body }),
             headers: {
                 // ...(token && { Authorization: `Bearer ${token}` }),
