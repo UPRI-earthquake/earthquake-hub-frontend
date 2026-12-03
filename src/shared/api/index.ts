@@ -48,7 +48,7 @@ export async function sendAPIRequestThrowsException<B = unknown, K = unknown>(op
     } catch(error) {
         if (axios.isAxiosError(error)) {
             throw new APIResponseError(
-                error.response?.data?.error?.title ?? "Erreur",
+                error.response?.data?.error?.title ?? "Error",
                 error.response?.data?.error?.message ?? "Something went wrong.",
                 error.response?.status ?? 500,
                 error.response?.data?.error?.details);

@@ -64,6 +64,11 @@ export default class StationsDataHandler {
     const allStations = this.getAllStations();
     this.emitEvent(new GeneralStationsUpdateListEvent(allStations));
 
+    // Update instances of each station
+    for(const station of allStations) {
+      this.emitStationEvent(station.code, new StationUpdateEvent({ ...station }));
+    }
+
     return allStations;
   }
 

@@ -1,12 +1,19 @@
 import React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen } from '@testing-library/react';
+import { Map as LeafletMap, Marker } from 'leaflet';
+import { MapContainer } from 'react-leaflet';
+import { Provider } from 'react-redux';
+import { createStore } from 'redux';
 import { vi } from 'vitest';
 import { MapViewProvider } from '@/features/map/contexts/MapViewContext';
 import RemoteEarthquakesDataHandler from '@/features/map/data/remote/RemoteEarthquakesDataHandler';
 import RemoteStationsDataHandler from '@/features/map/data/remote/RemoteStationsDataHandler';
 import useMapView from '@/features/map/hooks/useMapView';
 import MapView from '@/features/map/ui/components/MapView';
+import StationMarkers from '@/features/map/ui/components/canvas/overlays/markers/StationMarkers';
+import StationsPanel from '@/features/map/ui/components/floating/panels/stations/StationsPanel';
+import markerStyles from '@/features/map/ui/styles/canvas/overlays/markers/StationMarkerItem.module.css';
 
 vi.mock('@/features/map/ui/components/canvas/MapCanvas', () => ({ default: () => null }));
 vi.mock('@/features/map/ui/components/floating/panels/FloatingPanels', () => ({
@@ -251,4 +258,73 @@ test('refreshes both snapshots on reconnect and preserves live events on the sam
   expect(eventSource.close).not.toHaveBeenCalled();
   unmount();
   expect(eventSource.close).toHaveBeenCalledTimes(1);
+});
+
+test('updates the mounted station marker, popup, and fly-to from the reconnect snapshot under All', async () => {
+  const initialStation = {
+    code: 'RTEST', network: 'AM', latitude: 14.5, longitude: 121.1,
+    activity: 'active', status: 'Streaming',
+  };
+  const refreshedStation = {
+    ...initialStation, latitude: 15.2, longitude: 120.6,
+    activity: 'inactive', status: 'Not Streaming',
+  };
+  vi.spyOn(RemoteEarthquakesDataHandler.prototype, 'fetchEarthquakes').mockResolvedValue([]);
+  const fetchStations = vi.spyOn(RemoteStationsDataHandler.prototype, 'fetchAllStations')
+    .mockResolvedValueOnce([initialStation]).mockResolvedValueOnce([refreshedStation]);
+  vi.spyOn(RemoteStationsDataHandler.prototype, 'getStationStatus').mockResolvedValue(null);
+  const { streams } = mockEventSource();
+  // Keep the popup's waveform socket offline while exercising the real popup.
+  vi.stubGlobal('WebSocket', vi.fn(function () { this.close = vi.fn(); }));
+  const flyTo = vi.spyOn(LeafletMap.prototype, 'flyTo').mockReturnThis();
+
+  const client = new QueryClient({ defaultOptions: { queries: { cacheTime: Infinity } } });
+  let map;
+  render(
+    <Provider store={createStore((state = null) => state)}>
+      <QueryClientProvider client={client}>
+        <MapViewProvider>
+          <StationsPanel />
+          <MapContainer center={[14.5, 121.1]} zoom={6} whenCreated={(instance) => { map = instance; }}>
+            <StationMarkers />
+          </MapContainer>
+        </MapViewProvider>
+      </QueryClientProvider>
+    </Provider>,
+  );
+
+  const [stream] = streams;
+  await act(async () => { stream.dispatchEvent(new Event('open')); });
+  const allFilter = screen.getByRole('button', { name: /^All/ });
+  fireEvent.click(allFilter);
+  expect(allFilter).toHaveAttribute('aria-pressed', 'true');
+
+  let marker;
+  map.eachLayer((layer) => { if (layer instanceof Marker) marker = layer; });
+  const icon = marker.getElement();
+  expect(icon).not.toHaveClass(markerStyles.offline);
+  const initialIconColor = icon.querySelector('stop').getAttribute('stop-color');
+  act(() => { marker.openPopup(); });
+  const popup = marker.getPopup().getElement();
+  expect(popup).toHaveTextContent('Streaming');
+  expect(flyTo).toHaveBeenCalledWith([initialStation.latitude, initialStation.longitude], 9);
+
+  // Reopen the SSE connection without delivering a station status message.
+  await act(async () => {
+    stream.dispatchEvent(new Event('error'));
+    stream.dispatchEvent(new Event('open'));
+  });
+
+  expect(fetchStations).toHaveBeenCalledTimes(2);
+  expect(allFilter).toHaveAttribute('aria-pressed', 'true');
+  expect(map.hasLayer(marker)).toBe(true);
+  expect(marker.getLatLng()).toMatchObject({ lat: refreshedStation.latitude, lng: refreshedStation.longitude });
+  expect(icon).toHaveClass(markerStyles.offline);
+  expect(icon.querySelector('stop')).not.toHaveAttribute('stop-color', initialIconColor);
+  expect(popup).toBeInTheDocument();
+  expect(popup).toHaveTextContent('Not Streaming');
+
+  flyTo.mockClear();
+  act(() => { marker.closePopup().openPopup(); });
+  expect(flyTo).toHaveBeenCalledWith([refreshedStation.latitude, refreshedStation.longitude], 9);
 });
