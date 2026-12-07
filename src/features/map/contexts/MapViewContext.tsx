@@ -14,6 +14,7 @@ interface MapViewContextType {
   earthquakesDataHandler: EarthquakesDataHandler;
   vectorRenderer: L.Canvas;
   initializationStatus: InitializationStatus;
+  disconnected: boolean;
   retryInitialization: () => void;
 }
 
@@ -30,6 +31,7 @@ export function MapViewProvider({ children }: { children: React.ReactNode}) {
     attempt: 0,
     status: "loading",
   });
+  const [disconnected, setDisconnected] = useState(false);
   const { attempt, status: initializationStatus } = initialization;
 
   // Use a single shared Canvas renderer with a higher click/hover tolerance
@@ -38,10 +40,11 @@ export function MapViewProvider({ children }: { children: React.ReactNode}) {
 
   useEffect(() => {
     let cancelled = false;
+    setDisconnected(false);
     const streamHandler = new SSEStreamHandler({
       stations: stationsDataHandler,
       earthquakes: earthquakesDataHandler,
-    });
+    }, setDisconnected);
 
     async function initialize() {
       stationsDataHandler.setStatus({ isLoading: true, isPending: true });
@@ -74,7 +77,7 @@ export function MapViewProvider({ children }: { children: React.ReactNode}) {
 
   function retryInitialization() {
     setInitialization((current) => {
-      if (current.status !== "error") return current;
+      if (current.status !== "error" && !(current.status === "ready" && disconnected)) return current;
       return { attempt: current.attempt + 1, status: "retrying" };
     });
   }
@@ -86,6 +89,7 @@ export function MapViewProvider({ children }: { children: React.ReactNode}) {
     earthquakesDataHandler,
     vectorRenderer,
     initializationStatus,
+    disconnected,
     retryInitialization,
   }}>
     <StationsProvider>

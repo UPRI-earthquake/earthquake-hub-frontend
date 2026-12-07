@@ -10,7 +10,7 @@ import "../styles/MapView.css";
 export default function MapView() {
   const { isMobileLandscape, isCompactPanels } = useDevice();
   const [panelOpen] = useState(!isCompactPanels);
-  const { initializationStatus, retryInitialization } = useMapView();
+  const { initializationStatus, disconnected, retryInitialization } = useMapView();
   const isRetrying = initializationStatus === "retrying";
 
   return (<div
@@ -35,6 +35,11 @@ export default function MapView() {
 
       {/* Floating layer */}
       <FloatingPanels />
+
+      {initializationStatus === "ready" && disconnected && (
+        <Toast message="Live updates are disconnected. Showing the latest available map data."
+          toastType="warning" placement="bottom" action={{ label: "Reconnect", onClick: retryInitialization }} />
+      )}
 
       {/* Error message toast (retryable) when initialization fails */}
       {(initializationStatus === "error" || isRetrying) && (

@@ -21,7 +21,7 @@ export default class SSEStreamHandler {
   
   private dataHandlers: DataHandlers;
 
-  constructor(dataHandlers: DataHandlers) {
+  constructor(dataHandlers: DataHandlers, private onDisconnected: (offline: boolean) => void) {
     this.dataHandlers = dataHandlers;
   }
 
@@ -38,11 +38,15 @@ export default class SSEStreamHandler {
     
     let needsSnapshotRefresh = false;
     eventSource.addEventListener('error', () => {
+      if (signal.aborted) return;
       needsSnapshotRefresh = true;
+      this.onDisconnected(true);
       devwarn('EventSource error (may be reconnecting)');
     });
     eventSource.addEventListener('open', () => {
-      if (signal.aborted || !needsSnapshotRefresh) return;
+      if (signal.aborted) return;
+      this.onDisconnected(false);
+      if (!needsSnapshotRefresh) return;
       needsSnapshotRefresh = false;
       this.refreshRequested = true;
       if (!this.bufferedEvents) void this.refreshSnapshots();
@@ -64,26 +68,27 @@ export default class SSEStreamHandler {
       });
     }
 
-    await this.waitForFirstOpen(eventSource, signal);
+    await this.waitForFirstOpen(eventSource, signal, () => {
+      needsSnapshotRefresh = true;
+      this.onDisconnected(true);
+    });
     if (!signal.aborted) await this.refreshSnapshots(true);
-    if (!signal.aborted && needsSnapshotRefresh) throw new Error('Map event stream disconnected during startup');
   }
 
-  private waitForFirstOpen(eventSource: EventSource, signal: AbortSignal) {
-    return new Promise<void>((resolve, reject) => {
-      function finish(error?: Error) {
+  private waitForFirstOpen(eventSource: EventSource, signal: AbortSignal, onTimeout: () => void) {
+    return new Promise<void>((resolve) => {
+      function finish() {
         clearTimeout(timeout);
         eventSource.removeEventListener('open', onOpen);
         eventSource.removeEventListener('error', onError);
         signal.removeEventListener('abort', onAbort);
-        if (error) reject(error);
-        else resolve();
+        resolve();
       }
 
       const onOpen = () => finish();
-      const onError = () => finish(new Error('Could not open map event stream'));
-      const onAbort = () => finish(new Error('Map event stream closed during startup'));
-      const timeout = setTimeout(() => finish(new Error('Timed out opening map event stream')), FIRST_OPEN_TIMEOUT_MS);
+      const onError = () => finish();
+      const onAbort = () => finish();
+      const timeout = setTimeout(() => { onTimeout(); finish(); }, FIRST_OPEN_TIMEOUT_MS);
       eventSource.addEventListener('open', onOpen);
       eventSource.addEventListener('error', onError);
       signal.addEventListener('abort', onAbort);
