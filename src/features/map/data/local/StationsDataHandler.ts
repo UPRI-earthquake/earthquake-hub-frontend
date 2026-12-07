@@ -38,6 +38,7 @@ export default class StationsDataHandler {
     isLoading: true
   };
 
+  private pendingStatusUpdates?: Set<string>;
   private remote = new RemoteStationsDataHandler();
 
   private filters: StationFilters = {
@@ -54,11 +55,26 @@ export default class StationsDataHandler {
   private stationEventTargets: { [stationCode: string]: TypedEventTarget<StationEventsMap> } = {};
 
   async reloadStations(signal?: AbortSignal) {
-    const rawStationsData = await this.remote.fetchAllStations(signal);
-    if (signal?.aborted) return this.getAllStations();
-    this.store.stations.splice(0, this.store.stations.length);
-    for(const station of rawStationsData) {
-      this.store.stations.push(station);
+    const changed = new Set<string>();
+    this.pendingStatusUpdates = changed;
+    try {
+      const rows = await this.remote.fetchAllStations(signal);
+      if (signal?.aborted || this.pendingStatusUpdates !== changed) return this.getAllStations();
+
+      const current = new Map(this.store.stations.map(station => [station.code, station]));
+      this.store.stations = rows.map(row => {
+        const existing = current.get(row.code);
+        if (!existing || existing.network !== row.network) return row;
+        const rowVersion = this.getStationStatusVersion(row);
+        const keepStatus = Number.isFinite(rowVersion)
+          ? this.getStationStatusVersion(existing) > rowVersion
+          : changed.has(row.code);
+        if (!keepStatus) return row;
+        return { ...row, activity: existing.activity, status: existing.status,
+          statusSince: existing.statusSince, activityToggleTime: existing.activityToggleTime };
+      });
+    } finally {
+      if (this.pendingStatusUpdates === changed) this.pendingStatusUpdates = undefined;
     }
 
     const allStations = this.getAllStations();
@@ -142,6 +158,7 @@ export default class StationsDataHandler {
     stationData.activity = activity;
     stationData.status = status;
     stationData.statusSince = statusSince;
+    this.pendingStatusUpdates?.add(stationCode);
 
     // Notify listeners
     this.emitStationEvent(stationCode, new StationUpdateEvent({ ...stationData }));

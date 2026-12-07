@@ -1,7 +1,7 @@
 import { useCallback, createContext, useEffect, useState, useRef } from "react";
 import { EarthquakesDataFilter, EarthquakeShortInfo } from "../types/earthquake";
 import useMapView from "../hooks/useMapView";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { EarthquakePopupRef } from "../ui/components/canvas/overlays/popups/EarthquakePopup";
 
 
@@ -33,9 +33,10 @@ export function EarthquakesProvider({ children }: { children: React.ReactNode}) 
   const popupRef = useRef<EarthquakePopupRef>();
 
   // Ephemeral helper for fetching earthquakes
+  const queryClient = useQueryClient();
   const fetchEarthquakesQuery = useQuery({
     queryKey: ["earthquakes"],
-    queryFn: () => earthquakesDataHandler.reloadEarthquakes(),
+    queryFn: ({ signal }) => earthquakesDataHandler.reloadEarthquakes(signal),
     retry: 3,
     enabled: false   // do not automatically run, must be triggered via `fetchEarthquakes`
   });
@@ -45,8 +46,10 @@ export function EarthquakesProvider({ children }: { children: React.ReactNode}) 
 
   const { refetch } = fetchEarthquakesQuery;
   const fetchEarthquakes = useCallback(() => {
-    refetch();
-  }, [refetch]);
+    // React Query shares the initial in-flight request even when its date range has changed.
+    void queryClient.cancelQueries({ queryKey: ["earthquakes"], exact: true });
+    void refetch();
+  }, [queryClient, refetch]);
   
   
   // Connect and listen to events from EarthquakesDataHandler
