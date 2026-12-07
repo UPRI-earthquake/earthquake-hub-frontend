@@ -1,23 +1,17 @@
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useState } from "react";
 import useDevice from "@/shared/hooks/useDevice";
+import Toast from "@/shared/ui/components/Toast";
+import useMapView from "../../hooks/useMapView";
 import MapCanvas from "./canvas/MapCanvas";
 import FloatingPanels from "./floating/panels/FloatingPanels";
 
 import "../styles/MapView.css";
-import useStations from "../../hooks/useStations";
-import useEarthquakes from "../../hooks/useEarthquakes";
 
 export default function MapView() {
   const { isMobileLandscape, isCompactPanels } = useDevice();
   const [panelOpen] = useState(!isCompactPanels);
-
-  const { fetchStations } = useStations();
-  const { fetchEarthquakes } = useEarthquakes();
-  useEffect(() => {
-    fetchStations();
-    fetchEarthquakes();
-  }, [fetchStations, fetchEarthquakes]);
-  
+  const { initializationStatus, disconnected, failedSnapshots, retrySnapshots, retryInitialization } = useMapView();
+  const isRetrying = initializationStatus === "retrying";
 
   return (<div
     className="App-body"
@@ -41,5 +35,25 @@ export default function MapView() {
 
       {/* Floating layer */}
       <FloatingPanels />
+
+      {initializationStatus === "ready" && disconnected && (
+        <Toast message="Live updates are disconnected. Showing the latest available map data."
+          toastType="warning" placement="bottom" action={{ label: "Reconnect", onClick: retryInitialization }} />
+      )}
+
+      {initializationStatus === "ready" && !disconnected && failedSnapshots.length > 0 && (
+        <Toast message={`Could not refresh ${failedSnapshots.join(" and ")}. Displayed data may be out of date.`}
+          toastType="warning" placement="bottom" action={{ label: "Retry", onClick: retrySnapshots }} />
+      )}
+
+      {/* Error message toast (retryable) when initialization fails */}
+      {(initializationStatus === "error" || isRetrying) && (
+        <Toast
+          message={isRetrying ? "Retrying map data…" : "Unable to load map data. Please try again."}
+          toastType="error"
+          placement="bottom"
+          action={{ label: "Retry", onClick: retryInitialization, disabled: isRetrying }}
+        />
+      )}
   </div>);
 }

@@ -340,3 +340,8 @@ html[data-theme='dark'] .panelSwitcher {
     border-radius: 10px;
   }
 }
+
+/* Keep the fade-in */
+.leaflet-fade-anim .leaflet-popup {
+  transition: none;
+}

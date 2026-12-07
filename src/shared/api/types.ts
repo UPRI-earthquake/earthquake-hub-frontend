@@ -13,6 +13,7 @@ export interface APIRequestParams<B> {
   responseType?: ResponseType;
   isBulkImport?: boolean;
   headers?: AxiosRequestConfig["headers"];
+  signal?: AbortSignal;
 }
 
 export interface APIResponse<K> {
