@@ -10,7 +10,7 @@ import "../styles/MapView.css";
 export default function MapView() {
   const { isMobileLandscape, isCompactPanels } = useDevice();
   const [panelOpen] = useState(!isCompactPanels);
-  const { initializationStatus, disconnected, retryInitialization } = useMapView();
+  const { initializationStatus, disconnected, failedSnapshots, retrySnapshots, retryInitialization } = useMapView();
   const isRetrying = initializationStatus === "retrying";
 
   return (<div
@@ -39,6 +39,11 @@ export default function MapView() {
       {initializationStatus === "ready" && disconnected && (
         <Toast message="Live updates are disconnected. Showing the latest available map data."
           toastType="warning" placement="bottom" action={{ label: "Reconnect", onClick: retryInitialization }} />
+      )}
+
+      {initializationStatus === "ready" && !disconnected && failedSnapshots.length > 0 && (
+        <Toast message={`Could not refresh ${failedSnapshots.join(" and ")}. Displayed data may be out of date.`}
+          toastType="warning" placement="bottom" action={{ label: "Retry", onClick: retrySnapshots }} />
       )}
 
       {/* Error message toast (retryable) when initialization fails */}

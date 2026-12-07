@@ -7,6 +7,10 @@ import type { StreamEarthquake } from '../../types/earthquake';
 
 const FIRST_OPEN_TIMEOUT_MS = 15_000;
 
+const RETRY_DELAYS_MS = [1_000, 3_000, 10_000];
+type Dataset = 'earthquakes' | 'stations';
+const DATASETS: Dataset[] = ['earthquakes', 'stations'];
+
 type StreamMessage = { name: StreamEventName; data: unknown };
 
 interface DataHandlers { stations: StationsDataHandler, earthquakes: EarthquakesDataHandler }
@@ -15,13 +19,21 @@ export default class SSEStreamHandler {
   
   private eventSource: EventSource | null = null;
   private lifetime = new AbortController();
+  private connected = false;
+  private failedSnapshots: Dataset[] = [];
+  private retryAttempt = 0;
+  private retryTimer?: ReturnType<typeof setTimeout>;
   private refreshRequested = false;
   private bufferedEvents: StreamMessage[] | null = [];
 
   
   private dataHandlers: DataHandlers;
 
-  constructor(dataHandlers: DataHandlers, private onDisconnected: (offline: boolean) => void) {
+  constructor(
+    dataHandlers: DataHandlers,
+    private onDisconnected: (offline: boolean) => void,
+    private onSnapshotFailure: (failed: Dataset[]) => void,
+  ) {
     this.dataHandlers = dataHandlers;
   }
 
@@ -40,11 +52,15 @@ export default class SSEStreamHandler {
     eventSource.addEventListener('error', () => {
       if (signal.aborted) return;
       needsSnapshotRefresh = true;
+      this.connected = false;
+      clearTimeout(this.retryTimer);
       this.onDisconnected(true);
       devwarn('EventSource error (may be reconnecting)');
     });
     eventSource.addEventListener('open', () => {
       if (signal.aborted) return;
+      this.connected = true;
+      this.retryAttempt = 0;
       this.onDisconnected(false);
       if (!needsSnapshotRefresh) return;
       needsSnapshotRefresh = false;
@@ -95,7 +111,13 @@ export default class SSEStreamHandler {
     });
   }
 
-  private async refreshSnapshots(initializing = false) {
+  retryFailedSnapshots() {
+    if (this.lifetime.signal.aborted || !this.connected || this.bufferedEvents || !this.failedSnapshots.length) return;
+    clearTimeout(this.retryTimer);
+    void this.refreshSnapshots(false, this.failedSnapshots);
+  }
+
+  private async refreshSnapshots(initializing = false, datasets = DATASETS) {
     // Replay live updates after the snapshots so a REST response cannot overwrite them.
     const { signal } = this.lifetime;
     const bufferedEvents = this.bufferedEvents ?? [];
@@ -103,23 +125,30 @@ export default class SSEStreamHandler {
 
     do {
       this.refreshRequested = false;
-      const snapshots = [
-        this.dataHandlers.earthquakes.reloadEarthquakes(signal),
-        this.dataHandlers.stations.reloadStations(signal),
-      ];
+      const snapshots = datasets.map(dataset => dataset === 'earthquakes'
+        ? this.dataHandlers.earthquakes.reloadEarthquakes(signal)
+        : this.dataHandlers.stations.reloadStations(signal));
       if (initializing) {
         await Promise.all(snapshots);
       } else {
-        for (const result of await Promise.allSettled(snapshots)) {
-          if (result.status === 'rejected' && !signal.aborted) {
-            devwarn('Could not refresh map snapshot after reconnect', result.reason);
-          }
-        }
+        const results = await Promise.allSettled(snapshots);
+        if (signal.aborted) return;
+        this.failedSnapshots = datasets.filter((_, index) => results[index].status === 'rejected');
+        this.onSnapshotFailure(this.failedSnapshots);
       }
       if (!signal.aborted) await this.refreshBufferedStationStatuses(bufferedEvents, signal, initializing);
+      initializing = false;
+      datasets = DATASETS; // A reconnect during a retry requires both snapshots.
     } while (this.refreshRequested && !signal.aborted);
 
     if (signal.aborted) return;
+    clearTimeout(this.retryTimer);
+    if (!this.failedSnapshots.length) this.retryAttempt = 0;
+    else if (this.connected && this.retryAttempt < RETRY_DELAYS_MS.length) {
+      const delay = RETRY_DELAYS_MS[this.retryAttempt];
+      this.retryAttempt += 1;
+      this.retryTimer = setTimeout(() => this.retryFailedSnapshots(), delay);
+    }
     this.bufferedEvents = null;
     for (const { name, data } of bufferedEvents) {
       if (signal.aborted) break;
@@ -190,6 +219,7 @@ export default class SSEStreamHandler {
   destroy() {
     // Close SSE Stream
     this.lifetime.abort();
+    clearTimeout(this.retryTimer);
     if (this.bufferedEvents) this.bufferedEvents.length = 0;
     this.eventSource?.close();
     this.eventSource = null;

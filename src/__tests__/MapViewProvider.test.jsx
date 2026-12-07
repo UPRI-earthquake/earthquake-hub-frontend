@@ -1,6 +1,6 @@
 import React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { Map as LeafletMap, Marker } from 'leaflet';
 import { MapContainer } from 'react-leaflet';
 import { Provider } from 'react-redux';
@@ -235,14 +235,16 @@ test('ignores an unfinished snapshot from a failed attempt after retry', async (
   expect(mapView.earthquakesDataHandler.getEarthquakes()).toEqual([]);
 });
 
-test('refreshes both snapshots on reconnect and preserves live events on the same stream', async () => {
+test.each(['manual', 'automatic'])('recovers a failed snapshot with %s retry and preserves live events', async (mode) => {
   const fetchEarthquakes = vi.spyOn(RemoteEarthquakesDataHandler.prototype, 'fetchEarthquakes').mockResolvedValue([]);
   const fetchStations = vi.spyOn(RemoteStationsDataHandler.prototype, 'fetchAllStations').mockResolvedValue([]);
   const { EventSource, streams } = mockEventSource();
 
   let earthquakesDataHandler;
+  let recovery;
   function ReadMapHandlers() {
-    earthquakesDataHandler = useMapView().earthquakesDataHandler;
+    recovery = useMapView();
+    earthquakesDataHandler = recovery.earthquakesDataHandler;
     return null;
   }
 
@@ -274,6 +276,15 @@ test('refreshes both snapshots on reconnect and preserves live events on the sam
 
   expect(earthquakesDataHandler.getEarthquakes()).toEqual([missedEarthquake, liveEarthquake]);
   expect(EventSource).toHaveBeenCalledTimes(1);
+  expect(recovery.failedSnapshots).toEqual(['stations']);
+  fetchStations.mockResolvedValueOnce([{ code: 'MISSED', activity: 'inactive' }]);
+  if (mode === 'manual') await act(async () => { recovery.retrySnapshots(); });
+  await waitFor(() => expect(recovery.failedSnapshots).toEqual([]), { timeout: 3000 });
+  expect(fetchStations).toHaveBeenCalledTimes(3);
+  expect(fetchEarthquakes).toHaveBeenCalledTimes(2);
+  expect(recovery.stationsDataHandler.getStation('MISSED').activity).toBe('inactive');
+  expect(recovery.failedSnapshots).toEqual([]);
+  expect(earthquakesDataHandler.getEarthquakes()).toEqual([missedEarthquake, liveEarthquake]);
   expect(eventSource.close).not.toHaveBeenCalled();
   unmount();
   expect(eventSource.close).toHaveBeenCalledTimes(1);
