@@ -4,6 +4,7 @@ import StationsDataHandler from "../data/local/StationsDataHandler";
 import EarthquakesDataHandler from "../data/local/EarthquakesDataHandler";
 import SSEStreamHandler from "../data/local/SSEStreamHandler";
 import { EarthquakesProvider } from "./EarthquakesContext";
+import { Place } from "../types/place";
 
 
 interface MapViewContextType {
@@ -12,6 +13,9 @@ interface MapViewContextType {
   stationsDataHandler: StationsDataHandler;
   earthquakesDataHandler: EarthquakesDataHandler;
   vectorRenderer: L.Canvas;
+
+  highlightedPlace: Place;
+  setHighlightedPlace: (place: Place | null) => void;
 }
 
 export const MapViewContext = createContext<MapViewContextType | undefined>(undefined);
@@ -26,6 +30,7 @@ export function MapViewProvider({ children }: { children: React.ReactNode}) {
   // so both Faults and Plates participate in the same hit-testing layer.
   const vectorRenderer = useMemo(() => L.canvas({ padding: 0.5, tolerance: 12 }), []);
 
+  const [ highlightedPlace, setHighlightedPlace ] = useState<Place>();
 
   useEffect(() => {
     earthquakesDataHandler.startTrackingActiveEarthquakes();
@@ -41,6 +46,7 @@ export function MapViewProvider({ children }: { children: React.ReactNode}) {
       earthquakesDataHandler.destroy();
     };
   }, [earthquakesDataHandler, stationsDataHandler]);
+
   
   return (<MapViewContext.Provider value={{
     activeBase,
@@ -48,6 +54,9 @@ export function MapViewProvider({ children }: { children: React.ReactNode}) {
     stationsDataHandler,
     earthquakesDataHandler,
     vectorRenderer,
+
+    highlightedPlace,
+    setHighlightedPlace
   }}>
     <EarthquakesProvider>
       {children}  

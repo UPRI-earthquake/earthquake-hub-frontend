@@ -6,6 +6,8 @@ import FloatingPanels from "./floating/panels/FloatingPanels";
 import "../styles/MapView.css";
 import useStations from "../../hooks/useStations";
 import useEarthquakes from "../../hooks/useEarthquakes";
+import SearchArea from "./SearchArea";
+import { createPortal } from "react-dom";
 
 export default function MapView() {
   const { isMobileLandscape, isCompactPanels } = useDevice();
@@ -37,7 +39,7 @@ export default function MapView() {
         </Suspense>
       </div>
 
-
+      <SearchArea />
 
       {/* Floating layer */}
       <FloatingPanels />
