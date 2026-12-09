@@ -82,6 +82,8 @@ jobs:
         with:
           context: .
           file: ./Dockerfile
+          build-args: |
+            VITE_APP_BACKEND=/api
           push: true
           tags: ${{ env.IMAGE }}:sha-${{ env.SOURCE_SHA }}
           # Preserve existing public-repository provenance detail explicitly.
