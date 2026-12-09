@@ -196,12 +196,12 @@ function SearchResultsPopup({
             {placesResults?.length ? (
               <ul className={styles.resultList}>
                 {placesResults.map((place) => {
-                  const { psgc_code, scope, name, parents } = place;
+                  const { id, scope, name, parents } = place;
                   const { muncity, province, region } = parents;
                   const location = [muncity, province, region].filter(Boolean).join(", ");
 
                   return (
-                    <li className={styles.resultRow} key={psgc_code} onClick={() => onPlaceClicked(place)}>
+                    <li className={styles.resultRow} key={id} onClick={() => onPlaceClicked(place)}>
                       <FaMapMarkerAlt className={styles.resultIcon} aria-hidden="true" />
                       <div className={styles.resultText}>
                         <div>{name}</div>

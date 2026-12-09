@@ -14,4 +14,5 @@ export const ATTRIBUTIONS = {
     'Earthquake markers: UPRI Seismic Network',
   UPRIStations:
     'Station markers: UPRI Seismic Network',
+  PlacesGEOJSON: 'Places Data & Geometry: <a href="https://data.bettergov.ph/">Open Data Portal by BetterGov.ph</a>'
 };

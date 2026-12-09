@@ -4,6 +4,7 @@ import L, { ControlPosition } from 'leaflet';
 import { useMap } from 'react-leaflet';
 import InfoTooltip from '@/shared/ui/components/InfoTooltip';
 import { trackEvent } from '@/analytics';
+import { ATTRIBUTIONS } from '@/config/attribution';
 
 
 /**
@@ -158,13 +159,21 @@ const collectActiveAttributions = (ctrl) => {
   }
 };
 
-function AttributionList({ entries }) {
+
+function AttributionList({ entries = [] }: { entries?: string[] }) {
+  const additionalEntries: string[] = [
+    ATTRIBUTIONS.PlacesGEOJSON
+  ];
+
+  const allEntries = [ ...entries, additionalEntries ];
+
+
   if (!entries || entries.length === 0) {
     return <span className="map-attribution-empty">No active attributions.</span>;
   }
   return (
     <ul className="map-attribution-list">
-      {entries.map((entry, index) => (
+      {allEntries.map((entry, index) => (
         <li
           // Attribution strings are controlled by known map providers and overlay configs.
           key={`attr-${index}-${entry.slice(0, 24)}`}

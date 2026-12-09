@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
-import { LayersControl, useMap } from "react-leaflet";
+import { useEffect } from "react";
+import { useMap } from "react-leaflet";
 import { GeoJSON } from "react-leaflet";
 import L from "leaflet";
 import useMapView from "@/features/map/hooks/useMapView";
