@@ -9,7 +9,8 @@ export default function StationsPanel() {
   const { 
     viewableStations, counts, 
     filters: { searchText, statusFilter },
-    updateFilters
+    updateFilters,
+    showStationPopup
   } = useStations();
 
   const onSearchInput = (value) => {
@@ -85,6 +86,7 @@ export default function StationsPanel() {
           <StationListItem
             key={`station:${(station.network || 'AM').toUpperCase()}:${(station.code || '').toUpperCase()}`}
             station={station}
+            onClick={() => showStationPopup?.(station.code)}
           />
         )) : <div className="sidebar-empty">
           <div className="sidebar-empty-inner">

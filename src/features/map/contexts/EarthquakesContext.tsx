@@ -1,17 +1,20 @@
-import { useCallback, createContext, useEffect, useState } from "react";
+import { useCallback, createContext, useEffect, useState, useRef } from "react";
 import { EarthquakesDataFilter, EarthquakeShortInfo } from "../types/earthquake";
 import useMapView from "../hooks/useMapView";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { EarthquakePopupRef } from "../ui/components/canvas/overlays/popups/EarthquakePopup";
 
 
 interface EarthquakesContextType {
   earthquakes: EarthquakeShortInfo[];
   activeEarthquakes: Set<string>;
   filters: EarthquakesDataFilter;
+  popupRef?: React.MutableRefObject<EarthquakePopupRef>;
   updateFilters: (filters: EarthquakesDataFilter, triggerFetch?: boolean) => void;
   isPending: boolean;
   isLoading: boolean;
   fetchEarthquakes: () => void;
+  showEarthquakePopup: (publicID: string) => void;
 }
 
 export const EarthquakesContext = createContext<EarthquakesContextType | undefined>(undefined);
@@ -27,10 +30,13 @@ export function EarthquakesProvider({ children }: { children: React.ReactNode}) 
 
   const [activeEarthquakes, setActiveEarthquakes] = useState(earthquakesDataHandler.getActiveEarthquakes());
   
+  const popupRef = useRef<EarthquakePopupRef>();
+
   // Ephemeral helper for fetching earthquakes
+  const queryClient = useQueryClient();
   const fetchEarthquakesQuery = useQuery({
     queryKey: ["earthquakes"],
-    queryFn: () => earthquakesDataHandler.reloadEarthquakes(),
+    queryFn: ({ signal }) => earthquakesDataHandler.reloadEarthquakes(signal),
     retry: 3,
     enabled: false   // do not automatically run, must be triggered via `fetchEarthquakes`
   });
@@ -40,8 +46,10 @@ export function EarthquakesProvider({ children }: { children: React.ReactNode}) 
 
   const { refetch } = fetchEarthquakesQuery;
   const fetchEarthquakes = useCallback(() => {
-    refetch();
-  }, [refetch]);
+    // React Query shares the initial in-flight request even when its date range has changed.
+    void queryClient.cancelQueries({ queryKey: ["earthquakes"], exact: true });
+    void refetch();
+  }, [queryClient, refetch]);
   
   
   // Connect and listen to events from EarthquakesDataHandler
@@ -85,14 +93,23 @@ export function EarthquakesProvider({ children }: { children: React.ReactNode}) 
     earthquakesDataHandler.setFilters(filters);
     if(triggerFetch) fetchEarthquakes();
   };
+ 
+  const showEarthquakePopup = useCallback((publicID: string) => {
+    const earthquakeDetails = earthquakes.find(e => e.publicID === publicID);
+    if(!earthquakeDetails) return;
+
+    popupRef.current?.open(earthquakeDetails);
+  }, [earthquakes]);
   
   return (<EarthquakesContext.Provider value={{
     earthquakes, 
     activeEarthquakes,
     filters, 
+    popupRef,
     updateFilters, 
     isPending, 
     isLoading, 
-    fetchEarthquakes
+    fetchEarthquakes,
+    showEarthquakePopup
   }}>{children}</EarthquakesContext.Provider>);
 }

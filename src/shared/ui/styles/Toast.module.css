@@ -10,6 +10,15 @@
   pointer-events: none; /* do not block header interactions */
 }
 
+.toastBottomContainer {
+  top: auto;
+  right: auto;
+  bottom: max(var(--panel-bottom-gap, 16px), env(safe-area-inset-bottom, 0px));
+  left: 50%;
+  width: max-content;
+  transform: translateX(-50%);
+}
+
 /* Inline placement for forms/modals (sits within normal flow) */
 .toastInlineContainer {
   position: relative;
@@ -68,6 +77,28 @@
   background-color: #fef3c7; /* amber-100 */
   color: #92400e; /* amber-800 */
   border: 1px solid #fde68a; /* amber-200 */
+}
+
+.actionBtn {
+  flex-shrink: 0;
+  border: 1px solid currentColor;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  padding: 6px 10px;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.actionBtn:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+.actionBtn:disabled {
+  opacity: 0.65;
+  cursor: default;
 }
 
 /* Close button */

@@ -1,5 +1,6 @@
 import { TypedEventTarget } from "@/shared/utils/events";
 import { EarthquakeShortInfo, StreamEarthquake } from "../../types/earthquake";
+import { matchesEventFilters } from "../../services/eventFilters";
 import latestRangeDefaults from "../../utils/filters";
 import RemoteEarthquakesDataHandler from "../remote/RemoteEarthquakesDataHandler";
 import { EarthquakeUpdateActiveListEvent, EarthquakeUpdateEvent, EarthquakeUpdateFiltersEvent, EarthquakeUpdateListEvent, EarthquakeUpdateStatusEvent } from "./earthquakes.events";
@@ -40,6 +41,7 @@ export default class EarthquakesDataHandler {
     isLoading: true
   };
 
+  private pendingLiveEvents?: Map<string, StreamEarthquake>;
   private remote = new RemoteEarthquakesDataHandler();
 
   private filters: EarthquakeFilters = {
@@ -83,21 +85,38 @@ export default class EarthquakesDataHandler {
     }, 1000);
   }
 
-  async reloadEarthquakes() {
+  async reloadEarthquakes(signal?: AbortSignal) {
+    const filters = this.getFilters();
+    const liveEvents = new Map<string, StreamEarthquake>();
+    this.pendingLiveEvents = liveEvents;
     this.setStatus({ isLoading: true });
-    
-    const rawEarthquakesData = await this.remote.fetchEarthquakes(this.filters);
-    
-    this.store.earthquakes.splice(0, this.store.earthquakes.length);
-    for(const station of rawEarthquakesData) {
-      this.store.earthquakes.push(station);
-    }
-    
-    const allEarthquakes = this.getEarthquakes();
-    this.setStatus({ isLoading: false, isPending: false });
-    this.emitEvent(new EarthquakeUpdateListEvent(allEarthquakes));
+    try {
+      const rows = await this.remote.fetchEarthquakes(filters, signal);
+      if (signal?.aborted || this.pendingLiveEvents !== liveEvents) return this.getEarthquakes();
 
-    return allEarthquakes;
+      const current = new Map(this.store.earthquakes.map(event => [event.publicID, event]));
+      const snapshot = rows.map(row => {
+        liveEvents.delete(row.publicID);
+        const existing = current.get(row.publicID);
+        return existing && Date.parse(existing.last_modification) > Date.parse(row.last_modification)
+          ? existing : row;
+      });
+      // Only retain absent rows received live during this request and inside its date range.
+      liveEvents.forEach(event => {
+        if (matchesEventFilters(event, { startDate: filters.startDate, endDate: filters.endDate })) {
+          snapshot.push(event);
+        }
+      });
+      this.store.earthquakes = snapshot;
+      const earthquakes = this.getEarthquakes();
+      this.emitEvent(new EarthquakeUpdateListEvent(earthquakes));
+      return earthquakes;
+    } finally {
+      if (this.pendingLiveEvents === liveEvents) {
+        this.pendingLiveEvents = undefined;
+        if (!signal?.aborted) this.setStatus({ isLoading: false, isPending: false });
+      }
+    }
   }
 
   getFilters() {
@@ -141,14 +160,16 @@ export default class EarthquakesDataHandler {
     
     if(existingIndex >= 0) {
       // Ignore updates if data is stale
-      if(earthquakeData.last_modification.localeCompare(this.store.earthquakes[existingIndex].last_modification) <= 0) return;
+      const incomingVersion = Date.parse(earthquakeData.last_modification);
+      const currentVersion = Date.parse(this.store.earthquakes[existingIndex].last_modification);
+      if (Number.isFinite(currentVersion) && !(incomingVersion > currentVersion)) return;
 
       this.store.earthquakes[existingIndex] = earthquakeData;
     } else {
       this.store.earthquakes.push(earthquakeData);
     }
 
-    // Notify listeners
+    this.pendingLiveEvents?.set(earthquakeData.publicID, earthquakeData);
     this.emitEvent(new EarthquakeUpdateListEvent(this.getEarthquakes()));
   }
 

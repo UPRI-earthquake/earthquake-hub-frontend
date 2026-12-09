@@ -10,7 +10,7 @@ import { getFDSNWS, ringserverWS } from "@/config/env";
 import downloadStationMetadata from "@/features/map/services/station";
 import { Station } from "@/features/map/types/station";
 import { themeFromMapContainer } from "@/features/map/services/mapStyles";
-import { STREAM_LINE_COLOR, STREAM_TITLE_COLOR } from "@/features/map/configs/contants";
+import { STREAM_LINE_COLOR, STREAM_TITLE_COLOR } from "@/features/map/configs/constants";
 import { deverror, devlog } from "@/shared/utils/devlog";
 
 interface StationMarkerPopupProps {
@@ -21,15 +21,10 @@ interface StationMarkerPopupProps {
 
 
 export default function StationMarkerPopup({ station, setMarkerTheme }: StationMarkerPopupProps) {
-  
-
   return (<Popup
     key={`station-popup-${station.code}`}
     className={styles.popUp}
-    autoPan
-    // autoPanPaddingTopLeft={popupPaddingTopLeft}
-    // autoPanPaddingBottomRight={popupPaddingBottomRight}
-  >
+    autoPan={false}>
     <PopupContent station={station} setMarkerTheme={setMarkerTheme} />
     
   </Popup>);
