@@ -10,11 +10,8 @@ interface UseUserLocationReturn {
 export default function useUserLocation(): UseUserLocationReturn {
   const [ userLocation, setUserLocation ] = useState<UserLocation | null | undefined>(undefined);
   const requestUserLocation = useCallback(() => new Promise<UserLocation>(async (resolve, reject) => {
-    if(userLocation) return {...userLocation};
-    if(userLocation === null) 
-
+    if(userLocation) return resolve({...userLocation});
     if (!navigator.geolocation) reject("Geolocation is not supported by this browser");
-    
 
     const permission = await navigator.permissions.query({
       name: "geolocation",

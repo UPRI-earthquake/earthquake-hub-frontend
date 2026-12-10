@@ -2,6 +2,7 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import { FaBroadcastTower, FaMapMarkerAlt } from "react-icons/fa";
 import { FiChevronRight, FiLoader, FiSearch, FiX } from "react-icons/fi";
 import { GiEarthCrack } from "react-icons/gi";
+import { emitToast } from "@/shared/utils/toast";
 import { useDebounce } from "@/shared/utils/useDebounce";
 import styles from "../styles/SearchArea.module.css";
 import { useRemoteSearch } from "../../data/remote/search";
@@ -38,6 +39,8 @@ export default function SearchArea() {
   const [selectedCategory, setSelectedCategory] = useState<SearchCategory>("all");
   const [searchText, setSearchText] = useState("");
   const { setHighlightedPlace } = useMapView();
+  const searchBarRef = useRef<HTMLDivElement>(null);
+  const popupRef = useRef<HTMLElement>(null);
   
   const [ showResultsPopup, setShowResultsPopup ] = useState<boolean>(false);
   useEffect(() => {
@@ -46,26 +49,55 @@ export default function SearchArea() {
     if(!hasKeyword) setSelectedPlaceID(undefined);
   }, [searchText]);
 
+  useEffect(() => {
+    if (!showResultsPopup) return;
+
+    function handleDocumentClick(event: MouseEvent) {
+      const target = event.target;
+      if (!(target instanceof Node)) return;
+      if (searchBarRef.current?.contains(target) || popupRef.current?.contains(target)) return;
+
+      setShowResultsPopup(false);
+    }
+
+    document.addEventListener("click", handleDocumentClick, true);
+    return () => document.removeEventListener("click", handleDocumentClick, true);
+  }, [showResultsPopup]);
+
   const [queryKeyword, setQueryKeyword] = useState<string>("");
 
   const [selectedPlaceID, setSelectedPlaceID] = useState<number>();
-  const { data: selectedPlace } = useRemoteGetPlaceDetails(selectedPlaceID);
+  const {
+    data: selectedPlace,
+    isError: isPlaceDetailsError,
+    isFetching: isPlaceDetailsFetching,
+    errorUpdatedAt: placeDetailsErrorUpdatedAt,
+    refetch: refetchPlaceDetails,
+  } = useRemoteGetPlaceDetails(selectedPlaceID);
   useEffect(() => setHighlightedPlace(selectedPlace), [selectedPlace]);
+
+  useEffect(() => {
+    if (!isPlaceDetailsError || isPlaceDetailsFetching) return;
+
+    emitToast("Could not retrieve place details. Please try again.", "error");
+    setShowResultsPopup(true);
+  }, [selectedPlaceID, isPlaceDetailsError, isPlaceDetailsFetching, placeDetailsErrorUpdatedAt]);
 
   const { 
     isFetching,
     isFetched,
+    isError: isSearchError,
+    refetch: refetchSearch,
     data: searchResults
   } = useRemoteSearch(queryKeyword, selectedCategory);
 
-  const isLoading = isFetching || (!!searchText && !isFetched);
+  const searchKeyword = searchText.trim();
+  const isLoading = isFetching || (!!searchKeyword && (!isFetched || searchKeyword !== queryKeyword));
 
   const { changeValue, debouncedValue } = useDebounce({ delay: 300 });
 
   useEffect(() => {
-    if (debouncedValue.trim()) {
-      setQueryKeyword(debouncedValue.trim());
-    }
+    setQueryKeyword(debouncedValue.trim());
   }, [debouncedValue]);
 
   function handleSearchTextChange(value: string) {
@@ -75,17 +107,28 @@ export default function SearchArea() {
 
   const selectPlace = (place: SearchResultsPlace) => {
     setShowResultsPopup(false);
+    if (place.id === selectedPlaceID && isPlaceDetailsError) {
+      void refetchPlaceDetails();
+      return;
+    }
     setSelectedPlaceID(place.id);
   }
 
-
-  return createPortal(
-    <div className={styles.searchAreaContainer}>
-      <div className={styles.searchArea}>
-        <SearchBar searchText={searchText} isLoading={isLoading} onSearchTextChange={handleSearchTextChange} />
-        {showResultsPopup && (
+  return (<div className={styles.searchAreaContainer}>
+    <div className={styles.searchArea}>
+      <SearchBar
+        barRef={searchBarRef}
+        searchText={searchText}
+        isLoading={isLoading}
+        onSearchTextChange={handleSearchTextChange}
+        onInputClick={() => setShowResultsPopup(!!searchKeyword)}
+      />
+      {showResultsPopup && (
           <SearchResultsPopup
+            popupRef={popupRef}
             isLoading={isLoading}
+            isError={isSearchError && !isLoading}
+            onRetry={() => void refetchSearch()}
             selectedCategory={selectedCategory}
             onCategoryChange={setSelectedCategory}
             placesResults={searchResults?.places}
@@ -96,20 +139,20 @@ export default function SearchArea() {
           />
         )}
       </div>
-    </div>,
-    document.body
-  );
+    </div>);
 }
 
 
 
 interface SearchBarProps {
+  barRef: React.Ref<HTMLDivElement>;
   searchText: string;
   onSearchTextChange: (value: string) => void;
+  onInputClick: () => void;
   isLoading: boolean;
 };
 
-function SearchBar({ searchText, onSearchTextChange, isLoading }: SearchBarProps) {
+function SearchBar({ barRef, searchText, onSearchTextChange, onInputClick, isLoading }: SearchBarProps) {
   const inputRef = useRef<HTMLInputElement>(null);
 
   function clearSearch() {
@@ -118,7 +161,7 @@ function SearchBar({ searchText, onSearchTextChange, isLoading }: SearchBarProps
   }
 
   return (
-    <div className={styles.searchBar} role="search" aria-label="Map search">
+    <div ref={barRef} className={styles.searchBar} role="search" aria-label="Map search">
       <FiSearch className={styles.searchIcon} aria-hidden="true" />
       <input
         ref={inputRef}
@@ -127,6 +170,7 @@ function SearchBar({ searchText, onSearchTextChange, isLoading }: SearchBarProps
         aria-label="Search for places..."
         placeholder="Search for places..."
         value={searchText}
+        onClick={onInputClick}
         onChange={(event) => onSearchTextChange(event.target.value)}
       />
       { isLoading && <div className={styles.loadingIconContainer}>
@@ -148,9 +192,12 @@ function SearchBar({ searchText, onSearchTextChange, isLoading }: SearchBarProps
 
 
 interface SearchResultsPopupProps {
+  popupRef: React.Ref<HTMLElement>;
   selectedCategory: SearchCategory;
   onCategoryChange: (category: SearchCategory) => void;
   isLoading: boolean;
+  isError: boolean;
+  onRetry: () => void;
   placesResults?: SearchResultsPlace[];
   faultsResults?: LocatedResult[];
   stationsResults?: LocatedResult[];
@@ -159,18 +206,34 @@ interface SearchResultsPopupProps {
 };
 
 function SearchResultsPopup({
+  popupRef,
   selectedCategory,
   onCategoryChange,
   isLoading,
+  isError,
+  onRetry,
   placesResults,
   faultsResults,
   stationsResults,
   onPlaceClicked
 }: SearchResultsPopupProps) {
 
+  if (isError) {
+    return (
+      <section ref={popupRef} className={styles.popup} aria-label="Search results">
+        <div className={styles.searchError}>
+          <span role="alert">Could not load search results.</span>
+          <button className={styles.pill} type="button" onClick={onRetry}>
+            Retry
+          </button>
+        </div>
+      </section>
+    );
+  }
+
   if (isLoading && !placesResults?.length) {
     return (
-      <section className={styles.popup} aria-label="Search results">
+      <section ref={popupRef} className={styles.popup} aria-label="Search results">
         <div className={styles.loading} role="status">Loading search results…</div>
       </section>
     );
@@ -178,7 +241,7 @@ function SearchResultsPopup({
 
 
   return (
-    <section className={styles.popup} aria-label="Search results">
+    <section ref={popupRef} className={styles.popup} aria-label="Search results">
       {/* <header className={styles.categoriesScrollable} role="radiogroup" aria-label="Result category">
         <div className={styles.categories}>
           {categories.map(({ value, label, Icon }) => (
@@ -194,14 +257,14 @@ function SearchResultsPopup({
           <section className={styles.resultSection}>
             <h2 className={styles.sectionTitle}>Places</h2>
             {placesResults?.length ? (
-              <ul className={styles.resultList}>
+              <div className={styles.resultList} role="list">
                 {placesResults.map((place) => {
                   const { id, scope, name, parents } = place;
                   const { muncity, province, region } = parents;
                   const location = [muncity, province, region].filter(Boolean).join(", ");
 
                   return (
-                    <li className={styles.resultRow} key={id} onClick={() => onPlaceClicked(place)}>
+                    <div className={styles.resultRow} role="listitem" key={id} onClick={() => onPlaceClicked(place)}>
                       <FaMapMarkerAlt className={styles.resultIcon} aria-hidden="true" />
                       <div className={styles.resultText}>
                         <div>{name}</div>
@@ -210,10 +273,10 @@ function SearchResultsPopup({
                         </div>
                       </div>
                       <FiChevronRight className={styles.chevron} aria-hidden="true" />
-                    </li>
+                    </div>
                   );
                 })}
-              </ul>
+              </div>
             ) : (
               <p className={styles.noResults} role="status">No Results</p>
             )}

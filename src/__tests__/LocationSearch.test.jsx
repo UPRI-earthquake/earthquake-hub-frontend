@@ -149,9 +149,11 @@ test('shows loading, then renders place names, their parent locations, and a sco
   request.resolve(searchResponse(city, region));
 
   const popup = within(resultsPopup());
-  await popup.findByRole('heading', { name: 'Places' });
-  const rows = popup.getAllByRole('listitem');
+  const list = await popup.findByRole('list');
+  expect(list.tagName).toBe('DIV');
+  const rows = within(list).getAllByRole('listitem');
   expect(rows).toHaveLength(2);
+  expect(rows.map((row) => row.tagName)).toEqual(['DIV', 'DIV']);
   expect(rows[0]).toHaveTextContent(city.name);
   expect(rows[0]).toHaveTextContent('Leyte, Eastern Visayas');
   expect(rows[1]).toHaveTextContent(region.name);
@@ -166,6 +168,26 @@ test('shows an empty state when the search returns no matching places', async ()
   type('No matching place');
   expect(await within(resultsPopup()).findByText('No Results')).toBeVisible();
   expect(within(resultsPopup()).queryAllByRole('listitem')).toHaveLength(0);
+});
+
+test('dismisses results on an outside click and reopens them when the search input is clicked', async () => {
+  sendAPIRequestFromReactQuery.mockResolvedValue(searchResponse(city));
+  const { input, type } = renderSearch();
+  type('Tacloban');
+
+  fireEvent.click(await screen.findByRole('heading', { name: 'Places' }));
+  fireEvent.click(input);
+  expect(resultsPopup()).toBeVisible();
+
+  const searchBar = screen.getByRole('search', { name: 'Map search' });
+  fireEvent.click(searchBar.parentElement);
+  expect(resultsPopup()).not.toBeInTheDocument();
+  expect(input).toHaveValue('Tacloban');
+
+  fireEvent.click(input);
+  expect(resultsPopup()).toBeVisible();
+  expect(screen.getByText(city.name)).toBeVisible();
+  expect(sendAPIRequestFromReactQuery).toHaveBeenCalledTimes(1);
 });
 
 test('keeps the newest results when an older search finishes later', async () => {
@@ -203,6 +225,30 @@ test('allows another search after a request fails', async () => {
 
   type('Tacloban');
   expect(await screen.findByText(city.name)).toBeVisible();
+});
+
+test('retries the current search from the popup after a request fails', async () => {
+  const retryRequest = deferred();
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  sendAPIRequestFromReactQuery
+    .mockRejectedValueOnce(new Error('Search service unavailable'))
+    .mockReturnValueOnce(retryRequest.promise);
+  const { type } = renderSearch();
+
+  type('Tacloban');
+  const popup = within(resultsPopup());
+  expect(await popup.findByRole('alert')).toHaveTextContent('Could not load search results.');
+  fireEvent.click(popup.getByRole('button', { name: 'Retry' }));
+
+  expect(await popup.findByRole('status')).toHaveTextContent('Loading search results');
+  expect(sendAPIRequestFromReactQuery).toHaveBeenCalledTimes(2);
+  expect(sendAPIRequestFromReactQuery).toHaveBeenLastCalledWith({
+    host: 'backend',
+    path: '/search?category=all&keyword=Tacloban',
+  });
+
+  retryRequest.resolve(searchResponse(city));
+  expect(await popup.findByText(city.name)).toBeVisible();
 });
 
 test('clearing before the debounce closes the popup, restores focus, and cancels the search', async () => {
@@ -249,4 +295,35 @@ test('selecting a place fetches its details, highlights its geometry, and fits i
   clearSearch();
   expect(screen.queryByRole('status', { name: 'Highlighted geometry' })).not.toBeInTheDocument();
   expect(flyToBounds).toHaveBeenCalledTimes(1);
+});
+
+test('emits a toast when place details fail and allows selecting the same place again', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  const dispatchEvent = vi.spyOn(window, 'dispatchEvent');
+  sendAPIRequestFromReactQuery
+    .mockResolvedValueOnce(searchResponse(city))
+    .mockRejectedValueOnce(new Error('Place details unavailable'))
+    .mockResolvedValueOnce({ payload: cityDetails });
+  const { type } = renderSearch();
+
+  type('Tacloban');
+  fireEvent.click(await screen.findByText(city.name));
+
+  const placeResult = await screen.findByText(city.name);
+  const toastEvents = dispatchEvent.mock.calls
+    .map(([event]) => event)
+    .filter((event) => event.type === 'ui:toast');
+  expect(toastEvents).toHaveLength(1);
+  expect(toastEvents[0].detail).toEqual({
+    message: 'Could not retrieve place details. Please try again.',
+    type: 'error',
+  });
+  expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
+
+  fireEvent.click(placeResult);
+  expect(await screen.findByRole('status', { name: 'Highlighted geometry' })).toBeVisible();
+  expect(sendAPIRequestFromReactQuery).toHaveBeenLastCalledWith({
+    host: 'backend',
+    path: '/places/123',
+  });
 });

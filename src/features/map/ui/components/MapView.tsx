@@ -32,8 +32,6 @@ export default function MapView() {
         </Suspense>
       </div>
 
-      <SearchArea />
-
       {/* Floating layer */}
       <FloatingPanels />
 

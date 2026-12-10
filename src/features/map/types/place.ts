@@ -2,7 +2,7 @@
 
 
 export type Place = {
-  id: number;
+  id: string;
   scope: "barangay" | "district" | "muncity" | "province" | "region";
   psgc_code: string;
   name: string;
