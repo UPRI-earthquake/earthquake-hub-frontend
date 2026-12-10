@@ -101,6 +101,13 @@ html:not([data-theme='dark']):not([data-theme='imagery']) .dashboardOpen .kicker
   margin: 0;
 }
 
+.headerCenter {
+  flex: 1;
+  height: 100%;
+  display: flex;
+  justify-content: center;
+}
+
 .headerRight {
   display: inline-flex;
   align-items: center;

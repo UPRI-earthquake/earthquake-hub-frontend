@@ -5,6 +5,7 @@ import EarthquakesDataHandler from "../data/local/EarthquakesDataHandler";
 import SSEStreamHandler from "../data/local/SSEStreamHandler";
 import { EarthquakesProvider } from "./EarthquakesContext";
 import { StationsProvider } from "./StationsContext";
+import { Place } from "../types/place";
 
 
 interface MapViewContextType {
@@ -13,6 +14,8 @@ interface MapViewContextType {
   stationsDataHandler: StationsDataHandler;
   earthquakesDataHandler: EarthquakesDataHandler;
   vectorRenderer: L.Canvas;
+  highlightedPlace: Place;
+  setHighlightedPlace: (place: Place | null) => void;
   initializationStatus: InitializationStatus;
   disconnected: boolean;
   failedSnapshots: string[];
@@ -41,6 +44,8 @@ export function MapViewProvider({ children }: { children: React.ReactNode}) {
   // Use a single shared Canvas renderer with a higher click/hover tolerance
   // so both Faults and Plates participate in the same hit-testing layer.
   const vectorRenderer = useMemo(() => L.canvas({ padding: 0.5, tolerance: 12 }), []);
+
+  const [ highlightedPlace, setHighlightedPlace ] = useState<Place>();
 
   useEffect(() => {
     let cancelled = false;
@@ -95,6 +100,8 @@ export function MapViewProvider({ children }: { children: React.ReactNode}) {
     stationsDataHandler,
     earthquakesDataHandler,
     vectorRenderer,
+    highlightedPlace,
+    setHighlightedPlace,
     initializationStatus,
     disconnected,
     failedSnapshots,
