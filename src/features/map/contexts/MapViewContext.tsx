@@ -1,4 +1,4 @@
-import L from "leaflet";
+import L, { Map } from "leaflet";
 import { createContext, useEffect, useMemo, useRef, useState } from "react";
 import StationsDataHandler from "../data/local/StationsDataHandler";
 import EarthquakesDataHandler from "../data/local/EarthquakesDataHandler";
@@ -8,6 +8,7 @@ import { StationsProvider } from "./StationsContext";
 
 
 interface MapViewContextType {
+  mapRef: React.MutableRefObject<Map>;
   activeBase: string;
   setActiveBase: (base: string) => void;
   stationsDataHandler: StationsDataHandler;
@@ -25,6 +26,7 @@ type InitializationStatus = "loading" | "ready" | "error" | "retrying";
 export const MapViewContext = createContext<MapViewContextType | undefined>(undefined);
 
 export function MapViewProvider({ children }: { children: React.ReactNode}) {
+  const mapRef = useRef<Map>();
   const [activeBase, setActiveBase] = useState('satellite');
 
   const [stationsDataHandler] = useState(() => new StationsDataHandler());
@@ -90,6 +92,7 @@ export function MapViewProvider({ children }: { children: React.ReactNode}) {
   }
   
   return (<MapViewContext.Provider value={{
+    mapRef,
     activeBase,
     setActiveBase,
     stationsDataHandler,

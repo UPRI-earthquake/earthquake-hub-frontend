@@ -1,0 +1,46 @@
+
+.recentnearbyeqMarker::before {
+  content: '';
+  height: 20px;
+  width: 20px;
+  display: block;
+  background-color: rgba(239, 114, 114, 0.3);
+  border-radius: 50%;
+  opacity: 0.5;
+  position: absolute;
+  top: 1px;
+  left: 2px;
+  z-index: -1;
+
+  animation: pulsate ease-out 1s infinite;
+
+}
+
+@keyframes pulsate {
+  0% { opacity: 0; transform: scale(1); }  
+  70% { opacity: 1; }  
+  90% { opacity: 1; }  
+  100% { opacity: 0; transform: scale(3);  }  
+}
+
+.recentnearbyeqMarkerTooltip {
+  text-align: center;
+  background-color: #7C1E1D !important;
+  color: var(--text-primary);
+  border: none;
+  line-height: 1.1;
+}
+
+.recentnearbyeqMarkerTooltip::before {
+  border-bottom-color: #7C1E1D !important;
+}
+
+.rneTooltipMag {
+  font-size: 0.9rem;
+  font-weight: bold;
+}
+
+.rneTooltipDist {
+  font-size: 0.75rem;
+  opacity: 0.8;
+}

@@ -6,6 +6,7 @@ import MapCanvas from "./canvas/MapCanvas";
 import FloatingPanels from "./floating/panels/FloatingPanels";
 
 import "../styles/MapView.css";
+import RecentNearbyEQBar from "./floating/RecentNearbyEQBar";
 
 export default function MapView() {
   const { isMobileLandscape, isCompactPanels } = useDevice();
@@ -35,6 +36,8 @@ export default function MapView() {
 
       {/* Floating layer */}
       <FloatingPanels />
+
+      <RecentNearbyEQBar />
 
       {initializationStatus === "ready" && disconnected && (
         <Toast message="Live updates are disconnected. Showing the latest available map data."

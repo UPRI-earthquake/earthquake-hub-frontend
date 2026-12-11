@@ -12,6 +12,7 @@ import useResetViewControl from '../../../hooks/useResetViewControl';
 import { OverlayStateProvider } from '../../../contexts/OverlayStateContext';
 import LegendPopover from '../floating/popovers/legend/LegendPopover';
 import AttributionsPopover from '../floating/popovers/AttributionsPopover';
+import useMapView from '@/features/map/hooks/useMapView';
 
 export default function MapCanvas() {
   return (
@@ -38,6 +39,7 @@ export default function MapCanvas() {
 function MapCanvasInner() {
   const map = useMap();
   const didResetRef = useRef(false);
+  const { mapRef } = useMapView();
 
   useMapAnalyticsBridge();
   useResetViewControl({ position: "topright" });
@@ -49,6 +51,12 @@ function MapCanvasInner() {
       resetToPH({ map, animate: false, padding: [20, 20] });
     } catch (_) {}
     return undefined;
+  }, [map]);
+
+  // Allow outside control of the map by storing it in parent context as ref
+  useEffect(() => {
+    if(!map) return;
+    mapRef.current = map;
   }, [map]);
 
 

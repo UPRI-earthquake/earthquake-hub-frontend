@@ -1,0 +1,226 @@
+.barContainer {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  z-index: 5;
+  width: 100vw;
+  padding: 0 140px 20px 140px;
+  box-sizing: border-box;
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.barHeader {
+  background-color: rgba(118, 37, 36, 0.9);
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
+
+  padding: 0.08rem 1rem 0.15rem 1rem;
+  border-radius: 7px 7px 0 0;
+}
+
+.barHeader span {
+  font-size: 0.7rem;
+  letter-spacing: 0.15rem;
+  color: #F58F8F;
+  font-weight: bold;
+}
+
+.bar {
+  display: flex;
+  flex-direction: row;
+  justify-content: center;
+  align-items: center;
+
+  height: 60px;
+  width: 100%;
+  background-color: rgba(194, 16, 25, 0.5);
+
+  border-radius: 30px;
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+  box-shadow: 0px 2px 10px rgba(78, 5, 5, 0.8);
+}
+
+.backgroundContainer {
+  position: absolute;
+  height: 100%;
+  width: 100%;
+  z-index: -1;
+}
+
+.background {
+  --bg-circ1-size: 120px;
+  --bg-circ2-size: 140px;
+  --bg-circ3-size: 58%;
+
+  position: relative;
+  height: 100%;
+
+  overflow: hidden;
+}
+
+.bgCirc1, .bgCirc2, .bgCirc3 {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  aspect-ratio: 1;
+  border-radius: 50%;
+}
+
+.bgCirc1 {
+  
+  background-color: rgba(239, 151, 114, 0.25);
+  width: var(--bg-circ1-size);
+  z-index: 0;
+  
+  animation: bgCirc1Pulsate infinite linear 1.5s;
+}
+
+.bgCirc2 {
+  
+  background-color: rgba(239, 114, 114, 0.12);
+  width: var(--bg-circ2-size);
+  z-index: -1;
+
+  animation: bgCirc2Pulsate infinite linear 1.5s;
+}
+
+.bgCirc3 {
+  background-color: rgba(239, 114, 114, 0.12);
+  width: var(--bg-circ3-size);
+  z-index: -2;
+
+  animation: bgCirc3Pulsate infinite linear 1.5s;
+}
+
+@keyframes bgCirc1Pulsate {
+  0% { width: calc(var(--bg-circ1-size) * 0.85); opacity: 0.7; }
+  30% { width: var(--bg-circ1-size); opacity: 1; animation-timing-function: ease-out; }
+  90% { opacity: 1; }
+  100% { 
+    width: var(--bg-circ1-size); 
+    opacity: 0.7;
+  }
+}
+
+@keyframes bgCirc2Pulsate {
+  0% { width: calc(var(--bg-circ2-size) * 0.8); opacity: 0; }
+  15% { width: calc(var(--bg-circ2-size) * 0.8); opacity: 0; }
+  35% { width: var(--bg-circ2-size); opacity: 1; animation-timing-function: ease-out; }
+  90% { opacity: 1; }
+  100% { 
+    width: var(--bg-circ2-size);
+    opacity: 0;
+  }
+}
+
+@keyframes bgCirc3Pulsate {
+  0% { width: calc(var(--bg-circ3-size) * 0.92); opacity: 0; }
+  20% { width: calc(var(--bg-circ3-size) * 0.92); opacity: 0; }
+  50% { width: var(--bg-circ3-size); opacity: 1; animation-timing-function: ease-out; }
+  90% { opacity: 0.8; }
+  100% { 
+    width: var(--bg-circ3-size);
+    opacity: 0;
+  }
+}
+
+
+
+
+.locSection, .timeSection {
+  display: flex;
+  flex-direction: row;
+  gap: 8px;
+  width: 200px;
+}
+
+.locSection {
+  justify-content: end;
+}
+
+
+
+.magSection {
+  width: 150px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  height: 100%;
+  margin: 0 20px;
+}
+
+.magnitude {
+  font-weight: bold;
+  font-size: 36px;
+}
+
+.sectionIcon {
+  flex-shrink: 0;
+}
+
+.location {
+  /* Max 2 lines */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+
+.location, .timestamp {
+  font-size: 0.9rem;
+  line-height: 1.1;
+}
+
+.locationRelative, .timeRelative {
+  font-size: 0.75rem;
+  margin-top: 0.1rem;
+  opacity: 0.7;
+}
+
+.actionsSection {
+  display: flex;
+  flex-direction: row;
+  gap: 4px;
+  align-items: center;
+  justify-content: end;
+  flex: 1;
+  padding-right: 24px;
+  box-sizing: border-box;
+  position: absolute;
+  right: 0;
+}
+
+.locateBtn, .infoBtn {
+  height: 32px;
+  border-radius: 5px;
+  cursor: pointer;
+  outline: none;
+  user-select: none;
+  
+  flex-shrink: 0;
+}
+
+
+.infoBtn {
+  width: 32px;
+  background-color: #6D1515;
+  color: #D36D6D;
+  cursor: pointer;
+  border: none;
+}
+
+.locateBtn {
+  height: 32px;
+  font-weight: medium;
+  background-color: #AA3636;
+  border: #B35050 1.5px solid;
+  padding-right: 0.7em;
+}

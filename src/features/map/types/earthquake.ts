@@ -32,3 +32,15 @@ export interface StreamEarthquake {
   place: string,
   text: string
 }
+
+
+export interface RecentNearbyEQ {
+  publicID: string;
+
+  OT: string;
+  depth_value: number;
+  latitude_value: number;
+  longitude_value: number;
+  magnitude_value: number;
+  place: string;
+}
