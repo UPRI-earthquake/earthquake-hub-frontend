@@ -62,51 +62,10 @@
     <link rel="dns-prefetch" href="//a.basemaps.cartocdn.com" />
     <link rel="preconnect" href="https://a.basemaps.cartocdn.com" crossorigin />
     <title>Latest Earthquakes</title>
-    <!-- Google Analytics (GA4) with Consent Mode v2; loads only when a GA ID is present -->
-    <script type="module">
-      (function () {
-        try {
-          window.dataLayer = window.dataLayer || [];
-          function gtag(){dataLayer.push(arguments);} // eslint-disable-line no-inner-declarations
-          window.gtag = gtag;
-
-          // Default consent: deny analytics until user accepts
-          gtag('consent', 'default', {
-            ad_storage: 'denied',
-            analytics_storage: 'denied',
-            functionality_storage: 'granted',
-            security_storage: 'granted',
-            wait_for_update: 500
-          });
-
-          const mid = import.meta.env.VITE_APP_GA_MEASUREMENT_ID;
-
-          if (mid) {
-            gtag('js', new Date());
-            gtag('config', mid);
-            var s = document.createElement('script');
-            s.async = true; s.src = 'https://www.googletagmanager.com/gtag/js?id=' + mid;
-            document.head.appendChild(s);
-          }
-
-          // Simple global accept function; wire this to your consent banner if needed
-          window.acceptAnalytics = function() {
-            try { gtag('consent', 'update', { analytics_storage: 'granted' }); } catch (e) {}
-          };
-
-          // If user previously granted consent, restore it immediately
-          try {
-            if (window.localStorage && window.localStorage.getItem('ehub_ga_consent') === 'granted') {
-              gtag('consent', 'update', { analytics_storage: 'granted' });
-            }
-          } catch (e) {}
-        } catch (e) {}
-      })();
-    </script>
   </head>
   <body>
     <noscript>You need to enable JavaScript to run this app.</noscript>
     <div id="root"></div>
-    <script type="module" src="/src/index.tsx"></script>
+    <script type="module" src="/src/bootstrap.ts"></script>
   </body>
 </html>

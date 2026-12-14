@@ -3,21 +3,8 @@
 FROM node:22-alpine AS builder
 
 
-ARG VITE_APP_ENV
-ARG VITE_APP_BACKEND
-ARG VITE_APP_RINGSERVER_WS
-ARG VITE_APP_FDSNWS
-ARG VITE_APP_RS_FDSNWS
-ARG VITE_APP_PUBLIC_VAPID_KEY
-ARG VITE_APP_GA_MEASUREMENT_ID
-
-ENV VITE_APP_ENV=${VITE_APP_ENV}
-ENV VITE_APP_BACKEND=${VITE_APP_BACKEND}
-ENV VITE_APP_RINGSERVER_WS=${VITE_APP_RINGSERVER_WS}
-ENV VITE_APP_FDSNWS=${VITE_APP_FDSNWS}
-ENV VITE_APP_RS_FDSNWS=${VITE_APP_RS_FDSNWS}
-ENV VITE_APP_PUBLIC_VAPID_KEY=${VITE_APP_PUBLIC_VAPID_KEY}
-ENV VITE_APP_GA_MEASUREMENT_ID=${VITE_APP_GA_MEASUREMENT_ID}
+# Container builds load deployment settings at startup.
+ENV VITE_REQUIRE_RUNTIME_CONFIG=true
 
 WORKDIR /app
 
@@ -36,6 +23,9 @@ RUN npm run build
 
 # Stage 2: Serve with Nginx
 FROM nginx:alpine AS production
+
+RUN apk add --no-cache jq
+COPY --chmod=755 entrypoint.sh /docker-entrypoint.d/40-ehub-runtime-config.sh
 
 # Remove default Nginx configuration
 RUN rm /etc/nginx/conf.d/default.conf

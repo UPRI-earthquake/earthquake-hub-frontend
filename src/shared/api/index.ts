@@ -1,19 +1,16 @@
+import { getPublicConfig } from "@/config/env";
 import axios from "axios";
 import { getFilenameFromResponse } from "./file";
 import { APIRequestHost, APIRequestParams, APIResponse } from "./types";
 
-const HOST_BASE_URLS: Record<APIRequestHost, string> = {
-    backend: import.meta.env.VITE_APP_BACKEND,
-    fdsnws: import.meta.env.VITE_APP_FDSNWS,
-    "fdsnws-rs": import.meta.env.VITE_APP_RS_FDSNWS
-}
-
 export function getAPIURL(host: APIRequestHost, path?: string) {
-    const hostURL = HOST_BASE_URLS[host];
+    const { backend, fdsnws, secondaryFdsnws } = getPublicConfig();
+    const hostURL = { backend, fdsnws, "fdsnws-rs": secondaryFdsnws }[host];
+    if (!hostURL) throw new Error(`No endpoint configured for ${host}`);
     if(!path) return hostURL;
     
     if(path.startsWith("/")) path = path.slice(1);
-    return `${hostURL}/${path}`;
+    return `${hostURL.replace(/\/$/, "")}/${path}`;
 }
 
 export async function sendAPIRequestThrowsException<B = unknown, K = unknown>(options: APIRequestParams<B>): Promise<APIResponse<K>> {

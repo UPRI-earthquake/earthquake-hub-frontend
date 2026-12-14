@@ -1,6 +1,5 @@
 import React from 'react';
 import ReactDOM from 'react-dom';
-import './index.css';
 import App from './App';
 // Defer non-critical modules to reduce main bundle size
 // - service worker registration already waits for 'load' internally

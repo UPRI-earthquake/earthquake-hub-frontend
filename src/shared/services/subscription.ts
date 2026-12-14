@@ -1,3 +1,4 @@
+import { getPublicConfig } from "@/config/env";
 import { getAPIURL } from '../api';
 import { devlog } from '../utils/devlog';
 import { emitToast } from '../utils/toast';
@@ -11,11 +12,11 @@ const primarySwSuffix = '/service-worker.js';
 
 let convertedVapidKey;
 try {
-  const raw = import.meta.env.VITE_APP_PUBLIC_VAPID_KEY;
+  const raw = getPublicConfig().vapidKey;
   convertedVapidKey = urlBase64ToUint8Array(raw);
 } catch (e) {
   // Surface a helpful message in dev if env is missing/malformed
-  devlog('Invalid or missing variable VITE_APP_PUBLIC_VAPID_KEY in environment.');
+  devlog('Invalid or missing public VAPID key.');
 }
 
 function urlBase64ToUint8Array(base64String) {
@@ -49,7 +50,7 @@ const buildClientMeta = (registration) => {
   return {
     swScriptUrl: registrationScriptUrl(registration) || null,
     userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : null,
-    appVersion: (window && window["ENV"] && window["ENV"].REACT_APP_VERSION) || null,
+    appVersion: getPublicConfig().version || null,
     time: new Date().toISOString(),
   };
 };

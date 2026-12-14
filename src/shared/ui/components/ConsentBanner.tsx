@@ -1,4 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
+import { getPublicConfig } from '@/config/env';
+import { acceptAnalytics, hasAnalyticsConsent } from '@/analytics';
 import styles from '../styles/ConsentBanner.module.css';
 
 /**
@@ -7,15 +9,9 @@ import styles from '../styles/ConsentBanner.module.css';
  * - Persists acceptance in localStorage under 'ehub_ga_consent' = 'granted'
  */
 export default function ConsentBanner() {
-  const [visible, setVisible] = useState(false);
-
-  useEffect(() => {
-    try {
-      const hasId = Boolean(import.meta.env.VITE_APP_GA_MEASUREMENT_ID);
-      const granted = (typeof window !== 'undefined' && window.localStorage && window.localStorage.getItem('ehub_ga_consent')) === 'granted';
-      setVisible(hasId && !granted);
-    } catch (_) {}
-  }, []);
+  const [visible, setVisible] = useState(
+    () => Boolean(getPublicConfig().gaMeasurementId) && !hasAnalyticsConsent(),
+  );
 
   if (!visible) return null;
 
@@ -28,12 +24,7 @@ export default function ConsentBanner() {
         <button
           className={`${styles.btn} ${styles.accept}`}
           onClick={() => {
-            try {
-              if (typeof window !== 'undefined' && typeof window["acceptAnalytics"] === 'function') {
-                window["acceptAnalytics"]();
-              }
-              window.localStorage && window.localStorage.setItem('ehub_ga_consent', 'granted');
-            } catch (_) {}
+            acceptAnalytics();
             setVisible(false);
           }}
         >

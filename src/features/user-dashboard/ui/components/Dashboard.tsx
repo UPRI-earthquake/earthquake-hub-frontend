@@ -10,7 +10,7 @@ import { responseCodes } from '@/shared/utils/responseCodes';
 import jwtDecode from 'jwt-decode';
 import moment from '@/shared/utils/time';
 import { normalizeDeviceActivity, toDashboardStatusLabel } from '@/shared/services/stations/deviceStatus';
-import { getAppEnvironment } from '@/config/env';
+import { getAppEnvironment, getPublicConfig } from '@/config/env';
 import { getAPIURL } from '@/shared/api';
 
 
@@ -597,12 +597,12 @@ function Dashboard({
   const showCitizenFuturePanel =
     !isBrgy && !showToolsAccessPanel && !showToolsNotificationsPanel;
   const requireTunnelForRemoteActions = useMemo(() => {
-    const runtimeEnv = window?.['ENV'] || window?.['ENV'] || {};
-    const explicitValue = runtimeEnv.REACT_APP_REMOTE_ACTION_REQUIRE_TUNNEL;
+    const explicitValue = getPublicConfig().requireTunnel;
     if (explicitValue !== undefined && explicitValue !== null && String(explicitValue).trim() !== '') {
       return isTruthyEnvFlag(explicitValue);
     }
-    return getAppEnvironment() === 'production';
+    const environment = getAppEnvironment();
+    return environment === 'staging' || environment === 'production';
   }, []);
 
   const remoteActionDevices = useMemo(() => {
@@ -675,7 +675,7 @@ function Dashboard({
 
   const protectedRingserverUsername = useMemo(
     () => String(
-      window?.['ENV']?.REACT_APP_DEFAULT_RINGSERVER_USERNAME || DEFAULT_PROTECTED_RINGSERVER_USERNAME,
+      getPublicConfig().ringserverUsername || DEFAULT_PROTECTED_RINGSERVER_USERNAME,
     ).trim().toLowerCase(),
     [],
   );

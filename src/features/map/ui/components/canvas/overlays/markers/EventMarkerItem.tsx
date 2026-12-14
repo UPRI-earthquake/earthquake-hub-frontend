@@ -175,7 +175,8 @@ function EventMarkerItem({
 
   // If bad coords slipped through, skip rendering after hooks have been called
   if (!hasValidCoords) {
-    if (getAppEnvironment() !== 'production') {
+    const environment = getAppEnvironment();
+    if (environment !== 'staging' && environment !== 'production') {
       // eslint-disable-next-line no-console
       console.warn('EventMarker skipped due to invalid coords', { publicID, lat, lng });
     }
