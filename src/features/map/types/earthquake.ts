@@ -5,6 +5,7 @@ export interface EarthquakeShortInfo {
   magnitude_value: number;
   depth_value: number;
   place: string;
+  text?: string | null;
   last_modification: string;
   latitude_value: number;
   longitude_value: number;
