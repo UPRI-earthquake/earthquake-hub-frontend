@@ -8,7 +8,6 @@ const standaloneConfig = {
   ringserver: import.meta.env.VITE_APP_RINGSERVER_WS || '/ringserver/datalink',
   vapidKey: import.meta.env.VITE_APP_PUBLIC_VAPID_KEY || '',
   gaMeasurementId: import.meta.env.VITE_APP_GA_MEASUREMENT_ID || '',
-  requireTunnel: '',
   ringserverUsername: '',
   version: '',
 };
@@ -59,9 +58,6 @@ export async function loadRuntimeConfig() {
   runtime.ringserver = endpoint(runtime.ringserver, 'ringserver', ['ws:', 'wss:']);
   if (runtime.gaMeasurementId && !/^G-[A-Z0-9]+$/.test(runtime.gaMeasurementId)) {
     throw new Error('Invalid GA4 measurement ID');
-  }
-  if (!['', 'true', 'false', '1', '0', 'yes', 'no', 'on', 'off'].includes(runtime.requireTunnel.toLowerCase())) {
-    throw new Error('Invalid remote action tunnel setting');
   }
   config = runtime;
 }

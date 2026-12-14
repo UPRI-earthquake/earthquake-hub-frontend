@@ -16,7 +16,6 @@ jq -n '
     ringserver: setting("REACT_APP_RINGSERVER_WS"; "/ringserver/datalink"),
     vapidKey: setting("REACT_APP_PUBLIC_VAPID_KEY"; ""),
     gaMeasurementId: setting("REACT_APP_GA_MEASUREMENT_ID"; ""),
-    requireTunnel: setting("REACT_APP_REMOTE_ACTION_REQUIRE_TUNNEL"; ""),
     ringserverUsername: setting("REACT_APP_DEFAULT_RINGSERVER_USERNAME"; ""),
     version: setting("REACT_APP_VERSION"; "")
   }
