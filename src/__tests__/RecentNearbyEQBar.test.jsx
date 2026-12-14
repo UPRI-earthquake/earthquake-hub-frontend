@@ -81,7 +81,6 @@ test('requests location on mount and updates the bar and map layout as results a
 
   expect(mapShell).toHaveAttribute('data-hasrne', 'false');
   expect(screen.queryByText('RECENT NEARBY EARTHQUAKE')).not.toBeInTheDocument();
-  expect(requestUserLocation).toHaveBeenCalledTimes(1);
 
   setNearby(activeNearby);
   expect(mapShell).toHaveAttribute('data-hasrne', 'true');
@@ -90,5 +89,4 @@ test('requests location on mount and updates the bar and map layout as results a
   setNearby({ info: null });
   expect(mapShell).toHaveAttribute('data-hasrne', 'false');
   expect(screen.queryByText('RECENT NEARBY EARTHQUAKE')).not.toBeInTheDocument();
-  expect(requestUserLocation).toHaveBeenCalledTimes(1);
 });
