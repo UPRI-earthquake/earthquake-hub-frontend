@@ -1,16 +1,14 @@
 import React from 'react';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { vi } from 'vitest';
 import { EarthquakesContext } from '@/features/map/contexts/EarthquakesContext';
 import { MapViewContext } from '@/features/map/contexts/MapViewContext';
 import MapView from '@/features/map/ui/components/MapView';
 import RecentNearbyEQBar from '@/features/map/ui/components/floating/RecentNearbyEQBar';
+import { UserLocationContext } from '@/shared/contexts/UserLocationContext';
 
 vi.mock('@/features/map/ui/components/canvas/MapCanvas', () => ({ default: () => null }));
 vi.mock('@/features/map/ui/components/floating/panels/FloatingPanels', () => ({ default: () => null }));
-vi.mock('@/features/map/hooks/useUserLocation', () => ({
-  default: () => ({ userLocation: { latitude: 8.162, longitude: 123.188 } }),
-}));
 
 const earthquake = {
   publicID: 'nearby-01',
@@ -21,32 +19,37 @@ const earthquake = {
   place: 'Ozamiz City',
 };
 
-function renderWithNearbyResult(Component, initialEarthquake, map = null) {
+const activeNearby = {
+  info: earthquake,
+  isActive: true,
+  distanceKM: '111.19',
+  magnitude: '4.3',
+  timeLapsed: 'Just now',
+  locationName: 'Ozamiz City',
+};
+
+function renderWithNearbyResult(Component, initialNearby, map = null) {
   const mapView = { mapRef: { current: map }, initializationStatus: 'ready', failedSnapshots: [] };
-  const tree = (data) => (
-    <MapViewContext.Provider value={mapView}>
-      <EarthquakesContext.Provider value={{ remoteRecentNearbyEQ: { data } }}>
-        <Component />
-      </EarthquakesContext.Provider>
-    </MapViewContext.Provider>
+  const requestUserLocation = vi.fn().mockResolvedValue(undefined);
+  const tree = (recentNearbyEQ) => (
+    <UserLocationContext.Provider value={{ userLocation: undefined, requestUserLocation }}>
+      <MapViewContext.Provider value={mapView}>
+        <EarthquakesContext.Provider value={{ recentNearbyEQ }}>
+          <Component />
+        </EarthquakesContext.Provider>
+      </MapViewContext.Provider>
+    </UserLocationContext.Provider>
   );
-  const view = render(tree(initialEarthquake));
-  return { setEarthquake: (data) => view.rerender(tree(data)) };
+  const view = render(tree(initialNearby));
+  return { setNearby: (nearby) => view.rerender(tree(nearby)), requestUserLocation };
 }
 
-beforeEach(() => {
-  vi.useFakeTimers();
-  vi.setSystemTime(new Date(earthquake.OT));
-});
-
-afterEach(() => {
-  cleanup();
-  vi.useRealTimers();
-});
+beforeEach(() => vi.setSystemTime(new Date(earthquake.OT)));
+afterEach(() => vi.useRealTimers());
 
 test('shows the processed earthquake and offers details and map navigation', () => {
   const flyTo = vi.fn();
-  renderWithNearbyResult(RecentNearbyEQBar, earthquake, { flyTo });
+  renderWithNearbyResult(RecentNearbyEQBar, activeNearby, { flyTo });
 
   expect(screen.getByText('RECENT NEARBY EARTHQUAKE')).toBeInTheDocument();
   expect(screen.getByText('Ozamiz City')).toBeInTheDocument();
@@ -63,27 +66,29 @@ test('shows the processed earthquake and offers details and map navigation', () 
 });
 
 test('keeps the bar visible after its active animation ends', () => {
-  renderWithNearbyResult(RecentNearbyEQBar, earthquake);
+  const { setNearby } = renderWithNearbyResult(RecentNearbyEQBar, activeNearby);
   const bar = screen.getByText('RECENT NEARBY EARTHQUAKE').closest('[data-active]');
   expect(bar).toHaveAttribute('data-active', 'true');
 
-  act(() => { vi.advanceTimersByTime(75_000); });
+  setNearby({ ...activeNearby, isActive: false });
   expect(bar).toBeInTheDocument();
   expect(bar).toHaveAttribute('data-active', 'false');
 });
 
-test('shows and removes the bar and map layout flag as results arrive and clear', () => {
-  const { setEarthquake } = renderWithNearbyResult(MapView, undefined);
+test('requests location on mount and updates the bar and map layout as results arrive and clear', () => {
+  const { setNearby, requestUserLocation } = renderWithNearbyResult(MapView, { info: undefined });
   const mapShell = document.querySelector('[data-hasrne]');
 
   expect(mapShell).toHaveAttribute('data-hasrne', 'false');
   expect(screen.queryByText('RECENT NEARBY EARTHQUAKE')).not.toBeInTheDocument();
+  expect(requestUserLocation).toHaveBeenCalledTimes(1);
 
-  setEarthquake(earthquake);
+  setNearby(activeNearby);
   expect(mapShell).toHaveAttribute('data-hasrne', 'true');
   expect(screen.getByText('RECENT NEARBY EARTHQUAKE')).toBeInTheDocument();
 
-  setEarthquake(null);
+  setNearby({ info: null });
   expect(mapShell).toHaveAttribute('data-hasrne', 'false');
   expect(screen.queryByText('RECENT NEARBY EARTHQUAKE')).not.toBeInTheDocument();
+  expect(requestUserLocation).toHaveBeenCalledTimes(1);
 });

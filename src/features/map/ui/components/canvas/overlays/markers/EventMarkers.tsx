@@ -28,7 +28,7 @@ export default function EventMarkers({
   datasetKey,
   onClick
 }: EventMarkersProps) {
-  const { earthquakes: initEvents, activeEarthquakes } = useEarthquakes();
+  const { earthquakes: initEvents, activeEarthquakes, recentNearbyEQ: { info: recentNearbyEQ } } = useEarthquakes();
 
   const map = useMap();
   const [events, setEvents] = useState(initEvents);
@@ -102,6 +102,7 @@ export default function EventMarkers({
         enableAnimation={datasetKey !== 'all-stations'}
         isActive={activeEarthquakes.has(event.publicID)}
         onClick={() => onClick?.(event)}
+        isVisible={!(recentNearbyEQ?.publicID === event.publicID)}
       />
     );
   });

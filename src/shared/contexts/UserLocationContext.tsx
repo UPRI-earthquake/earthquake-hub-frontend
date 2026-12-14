@@ -1,13 +1,15 @@
-import { useCallback, useState } from "react";
+import { createContext, useCallback, useState } from "react";
 
 interface UserLocation { latitude: number, longitude: number, accuracy: number };
 
-interface UseUserLocationReturn {
+interface UserLocationContextType {
   userLocation: UserLocation;
   requestUserLocation: () => Promise<UserLocation>;
 }
 
-export default function useUserLocation(): UseUserLocationReturn {
+export const UserLocationContext = createContext<UserLocationContextType | undefined>(undefined);
+
+export function UserLocationProvider({ children }: { children: React.ReactNode}) {
   const [ userLocation, setUserLocation ] = useState<UserLocation | null | undefined>(undefined);
   const requestUserLocation = useCallback(() => new Promise<UserLocation>(async (resolve, reject) => {
     if(userLocation) return resolve({...userLocation});
@@ -24,7 +26,7 @@ export default function useUserLocation(): UseUserLocationReturn {
         const { latitude, longitude, accuracy } = position.coords;
         const retrievedUserLocation = { latitude, longitude, accuracy };
         setUserLocation(retrievedUserLocation);
-        resolve(userLocation);
+        resolve(retrievedUserLocation);
       },
       (error) => {
         switch (error.code) {
@@ -48,6 +50,5 @@ export default function useUserLocation(): UseUserLocationReturn {
     );
   }), [userLocation]);
 
-  return { userLocation, requestUserLocation };
-
+  return (<UserLocationContext.Provider value={{ userLocation, requestUserLocation }}>{children}</UserLocationContext.Provider>);
 }

@@ -10,7 +10,6 @@ import CircleWithBorder from '@/assets/circleWithBorder.svg?react';
 import { eqSizePx, themeFromMapContainer, eqDepthColor } from '../../../../../services/mapStyles';
 import { trackEvent } from '@/analytics';
 import { getAppEnvironment } from '@/config/env';
-import useRecentNearbyEQ from '@/features/map/hooks/useRecentNearbyEQ';
 
 
 /**
@@ -25,7 +24,8 @@ function EventMarkerItem({
   depthKm,
   enableAnimation = true,
   isActive = false,
-  onClick
+  onClick,
+  isVisible = true
 }) {
   // Basic coordinate guard; evaluated but not returned yet (hooks must run first)
   const hasValidCoords = Number.isFinite(lat) && Number.isFinite(lng);
@@ -172,10 +172,7 @@ function EventMarkerItem({
     return [magText, timeText].filter(Boolean).join(' • ');
   }, [mag, time]);
 
-  // Do not show marker if it's the exact same eq event as RNE
-  const { earthquake: recentNearbyEQ } = useRecentNearbyEQ();
-  if(recentNearbyEQ?.publicID === publicID) return null;
-
+  if(!isVisible) return null;
 
   // If bad coords slipped through, skip rendering after hooks have been called
   if (!hasValidCoords) {

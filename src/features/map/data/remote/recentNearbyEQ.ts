@@ -10,9 +10,11 @@ interface RemoteGetRecentNearbyEQResponse {
 
 export function useRemoteGetRecentNearbyEQ(userLat: number, userLong: number) {
   return useQuery({
-    enabled: !!userLat && !!userLong,
+    enabled: Number.isFinite(userLat) && Number.isFinite(userLong),
     queryKey: [ "rne", userLat, userLong ],
     queryFn: async () => {
+      if(!Number.isFinite(userLat) || !Number.isFinite(userLong)) return null;
+
       const response = await sendAPIRequestFromReactQuery<never, RemoteGetRecentNearbyEQResponse>({
         host: "backend",
         path: `/eq-events/recent-nearby?lat=${userLat}&long=${userLong}`

@@ -1,5 +1,5 @@
 import React from 'react';
-import { act, render } from '@testing-library/react';
+import { act, render, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { vi } from 'vitest';
 import { EarthquakesProvider } from '@/features/map/contexts/EarthquakesContext';
@@ -9,6 +9,8 @@ import EarthquakesDataHandler from '@/features/map/data/local/EarthquakesDataHan
 import StationsDataHandler from '@/features/map/data/local/StationsDataHandler';
 import RemoteEarthquakesDataHandler from '@/features/map/data/remote/RemoteEarthquakesDataHandler';
 import RemoteStationsDataHandler from '@/features/map/data/remote/RemoteStationsDataHandler';
+import { UserLocationProvider } from '@/shared/contexts/UserLocationContext';
+import * as api from '@/shared/api';
 
 const t1 = '2026-12-01T01:00:00Z';
 const t2 = '2026-12-01T02:00:00Z';
@@ -20,6 +22,7 @@ afterEach(() => vi.restoreAllMocks());
 
 test('switching date ranges starts a new fetch and ignores the superseded response', async () => {
   let finishA;
+  vi.spyOn(api, 'sendAPIRequestFromReactQuery').mockResolvedValue({ payload: null });
   const fetch = vi.spyOn(RemoteEarthquakesDataHandler.prototype, 'fetchEarthquakes')
     .mockImplementationOnce(() => new Promise(resolve => { finishA = resolve; }))
     .mockResolvedValueOnce([snapshot]);
@@ -27,15 +30,18 @@ test('switching date ranges starts a new fetch and ignores the superseded respon
   let view;
   function Watch() { view = useEarthquakes(); return null; }
   render(<QueryClientProvider client={new QueryClient()}>
-    <MapViewContext.Provider value={{ earthquakesDataHandler: handler }}>
-      <EarthquakesProvider><Watch /></EarthquakesProvider>
-    </MapViewContext.Provider>
+    <UserLocationProvider>
+      <MapViewContext.Provider value={{ earthquakesDataHandler: handler }}>
+        <EarthquakesProvider><Watch /></EarthquakesProvider>
+      </MapViewContext.Provider>
+    </UserLocationProvider>
   </QueryClientProvider>);
   await act(async () => { view.updateFilters({ startDate: '2026-11-01' }); });
   await act(async () => { view.updateFilters({ startDate: '2026-12-01' }); });
   expect(fetch).toHaveBeenCalledTimes(2);
   act(() => handler.receiveEarthquakeFromStream(live));
   await act(async () => { finishA([{ ...snapshot, publicID: 'A' }]); });
+  await waitFor(() => expect(view.recentNearbyEQ.info).toBeNull());
   expect(view.filters.startDate).toBe('2026-12-01');
   expect(view.earthquakes).toEqual([live]);
   expect(handler.getEarthquakes()).toEqual([live]);
@@ -48,7 +54,7 @@ test('a manual snapshot preserves newer updates and new events received while lo
   vi.spyOn(RemoteEarthquakesDataHandler.prototype, 'fetchEarthquakes')
     .mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
   const pending = handler.reloadEarthquakes();
-  const added = { ...live, publicID: 'C' };
+  const added = { ...live, publicID: 'C', OT: '2026-12-01T12:00:00Z' };
   handler.receiveEarthquakeFromStream(live);
   handler.receiveEarthquakeFromStream(added);
   handler.receiveEarthquakeFromStream({ ...live, publicID: 'outside', OT: '2026-10-01T00:00:00Z' });

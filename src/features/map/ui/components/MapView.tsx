@@ -1,4 +1,4 @@
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import useDevice from "@/shared/hooks/useDevice";
 import Toast from "@/shared/ui/components/Toast";
 import useMapView from "../../hooks/useMapView";
@@ -7,7 +7,7 @@ import FloatingPanels from "./floating/panels/FloatingPanels";
 
 import "../styles/MapView.css";
 import RecentNearbyEQBar from "./floating/RecentNearbyEQBar";
-import useRecentNearbyEQ from "../../hooks/useRecentNearbyEQ";
+import useEarthquakes from "../../hooks/useEarthquakes";
 
 export default function MapView() {
   const { isMobileLandscape, isCompactPanels } = useDevice();
@@ -15,7 +15,8 @@ export default function MapView() {
   const { initializationStatus, disconnected, failedSnapshots, retrySnapshots, retryInitialization } = useMapView();
   const isRetrying = initializationStatus === "retrying";
 
-  const { earthquake: recentNearbyEarthquake } = useRecentNearbyEQ();
+  const { recentNearbyEQ: { info: earthquake } } = useEarthquakes();
+
 
   return (<div
     className="App-body"
@@ -27,7 +28,7 @@ export default function MapView() {
   >
       <div
         className="mapShell"
-        data-hasrne={!!recentNearbyEarthquake}
+        data-hasrne={!!earthquake}
         data-mobile-landscape={isMobileLandscape ? '1' : '0'}
         data-panel-open={panelOpen ? '1' : '0'}
       >

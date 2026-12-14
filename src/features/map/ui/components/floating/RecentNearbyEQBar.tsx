@@ -1,20 +1,19 @@
 import { TbInfoCircle, TbLocation } from "react-icons/tb";
 import styles from "../../styles/floating/RecentNearbyEQBar.module.css";
-import { FaClock, FaInfo, FaMapPin } from "react-icons/fa";
-import { RecentNearbyEQ } from "@/features/map/types/earthquake";
-import { calculateDistance } from "@/shared/utils/distanceCalculator";
-import { formatRelativeTime, formatTimestamp } from "@/shared/utils/date";
+import { FaClock, FaMapPin } from "react-icons/fa";
+import { formatTimestamp } from "@/shared/utils/date";
 import Button from "@/shared/ui/components/Button";
-import { useMap } from "react-leaflet";
-import { useCallback } from "react";
 import useMapView from "@/features/map/hooks/useMapView";
-import useRecentNearbyEQ from "@/features/map/hooks/useRecentNearbyEQ";
+import useEarthquakes from "@/features/map/hooks/useEarthquakes";
 
 
 export default function RecentNearbyEQBar() {
   const { mapRef } = useMapView();
 
-  const { earthquake: eq, isActive, distanceKM, magnitude, timeLapsed, locationName } = useRecentNearbyEQ();
+  const { recentNearbyEQ: { 
+    info: eq, 
+    isActive, distanceKM, magnitude, timeLapsed, locationName 
+  }} = useEarthquakes();
 
   const locateEq = () => {
     mapRef.current?.flyTo([ eq.latitude_value, eq.longitude_value ], 11);

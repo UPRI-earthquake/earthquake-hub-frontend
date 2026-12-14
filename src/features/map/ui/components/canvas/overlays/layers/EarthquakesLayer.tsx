@@ -5,27 +5,25 @@ import { ATTRIBUTIONS } from "@/config/attribution";
 import usePopupAutoPanPadding from "../../../../../hooks/usePopupAutoPanPadding";
 import useEarthquakes from "../../../../../hooks/useEarthquakes";
 import EarthquakePopup from "../popups/EarthquakePopup";
-import useRecentNearbyEQ from "@/features/map/hooks/useRecentNearbyEQ";
 
 import recentNearbyEQMarkerIcon from "@/assets/recentnearbyeq-marker.svg";
 import { DivIcon } from "leaflet";
 
 import styles from "../../../../styles/canvas/overlays/markers/layers/EarthquakesLayer.module.css";
-import { formatRelativeTime } from "@/shared/utils/date";
 
 
 const EventMarkers = lazy(() => import('../markers/EventMarkers'));
 
 export default function EarthquakesLayer() {
   const popupAutoPanPadding = usePopupAutoPanPadding();
-  const { earthquakes, filters, popupRef, showEarthquakePopup } = useEarthquakes();
-  const eventScope = filters.scope;
-
   const { 
-    earthquake: recentNearbyEQ, 
-    isActive: isRecentNearbyEQActive, 
-    magnitude: recentNearbyEQMagnitude,
-    timeLapsed: recentNearbyEQTimelapsed } = useRecentNearbyEQ();
+    earthquakes, filters, popupRef, showEarthquakePopup,
+    recentNearbyEQ: {
+        info: recentNearbyEQ, 
+        isActive: isRecentNearbyEQActive, 
+        magnitude: recentNearbyEQMagnitude,
+        timeLapsed: recentNearbyEQTimelapsed } } = useEarthquakes();
+  const eventScope = filters.scope;
 
   const recentNearbyEQMarker = new DivIcon({
     className: `${styles.recentnearbyeqMarker} ${isRecentNearbyEQActive ? styles.recentnearbyeqMarkerActive : ""}`,
@@ -57,8 +55,8 @@ export default function EarthquakesLayer() {
     </LayersControl.Overlay>
 
     { recentNearbyEQ && <Marker
+      key={recentNearbyEQ.publicID}
       icon={recentNearbyEQMarker}
-      title={`Nearby M${recentNearbyEQMagnitude} earthquake detected ${formatRelativeTime(recentNearbyEQ.OT)}`}
       position={[ recentNearbyEQ.latitude_value, recentNearbyEQ.longitude_value ]}
       zIndexOffset={20}>
         <Tooltip

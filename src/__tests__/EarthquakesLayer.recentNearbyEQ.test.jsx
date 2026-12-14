@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { Marker } from 'leaflet';
 import { LayersControl, MapContainer } from 'react-leaflet';
 import { Provider } from 'react-redux';
@@ -34,13 +34,13 @@ test('uses one highlighted marker for the nearby event and restores its regular 
   const overlayState = { registerLayer: vi.fn(), unregisterLayer: vi.fn() };
   let map;
 
-  const tree = (data) => (
+  const tree = (recentNearbyEQ) => (
     <Provider store={store}>
       <EarthquakesContext.Provider value={{
         earthquakes,
         filters: { scope: 'latest' },
         activeEarthquakes: new Set(),
-        remoteRecentNearbyEQ: { data },
+        recentNearbyEQ,
       }}>
         <MapContainer center={[9, 123]} zoom={7} whenCreated={(instance) => { map = instance; }}>
           <OverlayStateContext.Provider value={overlayState}>
@@ -60,24 +60,29 @@ test('uses one highlighted marker for the nearby event and restores its regular 
     return result;
   };
 
-  const { rerender } = render(tree(nearby));
-  const title = 'Nearby M4.3 earthquake detected Just now';
-  expect(await screen.findByTitle(title)).toHaveClass(styles.recentnearbyeqMarkerActive);
-  expect(screen.getByText('M4.3')).toBeInTheDocument();
-  expect(screen.getByText('Just now')).toBeInTheDocument();
-  await waitFor(() => expect(markers().map((marker) => marker.options.title)).toEqual(
-    expect.arrayContaining([title, expect.stringMatching(/^M5\.1/)]),
-  ));
-  expect(markers()).toHaveLength(2);
-  expect(markers().find((marker) => marker.options.title === title).getLatLng()).toMatchObject({
-    lat: 9.162,
-    lng: 123.188,
-  });
-
-  rerender(tree(null));
-  expect(screen.queryByTitle(title)).not.toBeInTheDocument();
-  expect(markers().map((marker) => marker.options.title)).toEqual(
-    expect.arrayContaining([expect.stringMatching(/^M4\.3/), expect.stringMatching(/^M5\.1/)]),
+  const recentNearbyEQ = { info: nearby, isActive: true, magnitude: '4.3', timeLapsed: 'Just now' };
+  const { rerender } = render(tree(recentNearbyEQ));
+  const tooltip = within(await screen.findByRole('tooltip'));
+  expect(tooltip.getByText('M4.3')).toBeInTheDocument();
+  expect(tooltip.getByText('Just now')).toBeInTheDocument();
+  await screen.findByTitle(/^M5\.1/);
+  const currentMarkers = markers();
+  expect(currentMarkers).toHaveLength(2);
+  const highlightedMarker = currentMarkers.find((marker) =>
+    marker.getElement()?.classList.contains(styles.recentnearbyeqMarkerActive),
   );
+  expect(highlightedMarker?.getLatLng()).toMatchObject({
+    lat: nearby.latitude_value,
+    lng: nearby.longitude_value,
+  });
+  expect(highlightedMarker.getElement()).not.toHaveAttribute('title');
+
+  rerender(tree({ ...recentNearbyEQ, isActive: false, timeLapsed: '2 mins ago' }));
+  expect(within(screen.getByRole('tooltip')).getByText('2 mins ago')).toBeInTheDocument();
+
+  rerender(tree({ info: null }));
+  expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+  expect(await screen.findByTitle(/^M4\.3/)).toBeInTheDocument();
+  expect(screen.getByTitle(/^M5\.1/)).toBeInTheDocument();
   expect(markers()).toHaveLength(2);
 });
