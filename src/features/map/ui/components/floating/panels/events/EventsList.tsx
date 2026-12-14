@@ -12,6 +12,12 @@ interface EventsListProps {
   onItemClick?: (publicID: string) => void;
 }
 
+function usableLocation(value: string | null | undefined) {
+  const location = value?.trim() ?? '';
+  return ['unavailable', 'unable to geocode', 'nominatim unavailable'].includes(location.toLowerCase())
+    ? ''
+    : location;
+}
 
 export default function EventsList({ events, filters, sort, loading, onItemClick }: EventsListProps) {
   const items = useMemo<EarthquakeShortInfo[]>(
@@ -50,10 +56,7 @@ export default function EventsList({ events, filters, sort, loading, onItemClick
         publicID={item.publicID}
         title={magText(item.magnitude_value)}
         depthKm={item.depth_value}
-        description={
-          item.place && !['Unavailable', 'Unable to geocode', ''].includes(item.place)
-            ? item.place : ''
-        }
+        description={usableLocation(item.place) || usableLocation(item.text)}
         subDescription={moment(item.OT).fromNow()}
         last_modification={item.last_modification}
         onClick={() => onItemClick?.(item.publicID)}

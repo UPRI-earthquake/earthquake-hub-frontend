@@ -10,7 +10,7 @@ import { responseCodes } from '@/shared/utils/responseCodes';
 import jwtDecode from 'jwt-decode';
 import moment from '@/shared/utils/time';
 import { normalizeDeviceActivity, toDashboardStatusLabel } from '@/shared/services/stations/deviceStatus';
-import { getAppEnvironment } from '@/config/env';
+import { getPublicConfig } from '@/config/env';
 import { getAPIURL } from '@/shared/api';
 
 
@@ -36,7 +36,7 @@ const remoteActionLabelCopy = {
   REMOVE_SERVER: 'Remove server',
 };
 
-const DEFAULT_PROTECTED_RINGSERVER_USERNAME = 'UP-Diliman';
+const DEFAULT_PROTECTED_RINGSERVER_USERNAME = 'UPRI';
 
 const roleCopy = {
   citizen: {
@@ -91,11 +91,6 @@ const formatStatusSince = (value) => {
 const normalizeServerUrl = (value) => (
   String(value || '').trim().replace(/\/+$/g, '').toLowerCase()
 );
-
-const isTruthyEnvFlag = (value) => {
-  const normalized = String(value || '').trim().toLowerCase();
-  return ['1', 'true', 'yes', 'on'].includes(normalized);
-};
 
 const pickFirstDefinedValue = (...values) => {
   for (const value of values) {
@@ -596,15 +591,6 @@ function Dashboard({
   const showCitizenRemoteActionsPanel = isCitizen;
   const showCitizenFuturePanel =
     !isBrgy && !showToolsAccessPanel && !showToolsNotificationsPanel;
-  const requireTunnelForRemoteActions = useMemo(() => {
-    const runtimeEnv = window?.['ENV'] || window?.['ENV'] || {};
-    const explicitValue = runtimeEnv.REACT_APP_REMOTE_ACTION_REQUIRE_TUNNEL;
-    if (explicitValue !== undefined && explicitValue !== null && String(explicitValue).trim() !== '') {
-      return isTruthyEnvFlag(explicitValue);
-    }
-    return getAppEnvironment() === 'production';
-  }, []);
-
   const remoteActionDevices = useMemo(() => {
     const devicesById = new Map();
 
@@ -675,7 +661,7 @@ function Dashboard({
 
   const protectedRingserverUsername = useMemo(
     () => String(
-      window?.['ENV']?.REACT_APP_DEFAULT_RINGSERVER_USERNAME || DEFAULT_PROTECTED_RINGSERVER_USERNAME,
+      getPublicConfig().ringserverUsername || DEFAULT_PROTECTED_RINGSERVER_USERNAME,
     ).trim().toLowerCase(),
     [],
   );
@@ -706,25 +692,13 @@ function Dashboard({
     const normalizedDeviceId = String(deviceId || '').trim().toUpperCase();
     const capability = remoteCapabilitiesByDeviceId[normalizedDeviceId] || null;
     const checkingCapability = isLoadingRemoteCapabilities && !capability;
-    const tunnelReady = Boolean(capability?.canExecute);
-    const canExecute = requireTunnelForRemoteActions ? tunnelReady : true;
-    const reason = tunnelReady
-      ? ''
-      : (capability?.reason || (checkingCapability ? 'unknown' : 'offline'));
-    const hint = tunnelReady
+    const canExecute = capability?.canExecute === true;
+    const reason = capability?.reason || (checkingCapability ? 'unknown' : 'offline');
+    const hint = canExecute
       ? 'Remote actions available.'
-      : (requireTunnelForRemoteActions
-        ? (remoteActionDisabledReasonCopy[reason] || remoteActionDisabledReasonCopy.unknown)
-        : 'Tunnel checks are bypassed in local/dev mode for testing.');
-    return {
-      capability,
-      canExecute,
-      tunnelReady,
-      restrictionBypassed: !requireTunnelForRemoteActions && !tunnelReady,
-      reason,
-      hint,
-    };
-  }, [isLoadingRemoteCapabilities, remoteCapabilitiesByDeviceId, requireTunnelForRemoteActions]);
+      : (remoteActionDisabledReasonCopy[reason] || remoteActionDisabledReasonCopy.unknown);
+    return { canExecute, hint };
+  }, [isLoadingRemoteCapabilities, remoteCapabilitiesByDeviceId]);
 
   const overviewDevices = useMemo(() => {
     const normalizeKey = (value) => String(value || '').trim().toUpperCase();
@@ -2220,13 +2194,10 @@ function Dashboard({
                         {remoteActionDevices.map((device) => {
                           const capabilityMeta = getRemoteCapabilityMeta(device.deviceId);
                           const busy = Boolean(remoteActionBusyByDeviceId[device.deviceId]);
-                          const remoteTunnelEnabled = capabilityMeta.tunnelReady;
                           const canRunRemoteActions = capabilityMeta.canExecute;
-                          const tunnelTitle = remoteTunnelEnabled
+                          const tunnelTitle = canRunRemoteActions
                             ? 'Tunnel service enabled. Remote actions are available.'
-                            : (capabilityMeta.restrictionBypassed
-                              ? 'Tunnel service unavailable. Local/dev bypass allows remote action testing.'
-                              : `Tunnel service unavailable. ${capabilityMeta.hint}`);
+                            : `Tunnel service unavailable. ${capabilityMeta.hint}`;
                           const linkActionLabel = device.linked ? 'UNLINK' : 'RELINK';
                           const canManageServers = canRunRemoteActions && device.linked;
 
@@ -2243,18 +2214,18 @@ function Dashboard({
                                   <p className={styles.remoteActionDeviceId}>{device.deviceId}</p>
                                   <span
                                     className={`${styles.remoteActionTunnelState} ${
-                                      remoteTunnelEnabled
+                                      canRunRemoteActions
                                         ? styles.remoteActionTunnelStateEnabled
                                         : styles.remoteActionTunnelStateDisabled
                                     }`}
                                     title={tunnelTitle}
                                   >
-                                    {remoteTunnelEnabled ? (
+                                    {canRunRemoteActions ? (
                                       <TunnelEnabledIcon className={styles.actionIcon} />
                                     ) : (
                                       <TunnelDisabledIcon className={styles.actionIcon} />
                                     )}
-                                    {remoteTunnelEnabled ? 'Tunnel enabled' : 'Tunnel unavailable'}
+                                    {canRunRemoteActions ? 'Tunnel enabled' : 'Tunnel unavailable'}
                                   </span>
                                 </div>
                                 <div className={styles.remoteActionButtons}>
