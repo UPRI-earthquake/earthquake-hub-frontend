@@ -6,6 +6,7 @@ import MapCanvas from "./canvas/MapCanvas";
 import FloatingPanels from "./floating/panels/FloatingPanels";
 
 import "../styles/MapView.css";
+import SearchArea from "./SearchArea";
 
 export default function MapView() {
   const { isMobileLandscape, isCompactPanels } = useDevice();
@@ -30,8 +31,6 @@ export default function MapView() {
           <MapCanvas />
         </Suspense>
       </div>
-
-
 
       {/* Floating layer */}
       <FloatingPanels />

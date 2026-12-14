@@ -5,6 +5,7 @@ import useDevice from "@/shared/hooks/useDevice";
 import ChevronLeftIcon from "@/shared/icons/ChevronLeftIcon";
 import WaveIcon from "@/shared/icons/WaveIcon";
 import BeaconIcon from "@/shared/icons/BeaconIcon";
+import SearchArea from "../../SearchArea";
 
 export default function FloatingPanels() {
   const { isMobileLandscape, isCompactPanels } = useDevice();
@@ -115,6 +116,11 @@ function MapPanelsHeader({ panelOpen, activePanel, hidePanel, setActivePanel, se
           <span className="panelSwitchIcon"><BeaconIcon /></span>
           <span className="panelSwitchLabel">Stations</span>
         </button>
+        
       </div>
+      
+      
+      <SearchArea />
+      
     </header>);
 }
