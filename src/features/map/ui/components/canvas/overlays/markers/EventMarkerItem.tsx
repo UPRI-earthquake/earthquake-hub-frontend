@@ -24,7 +24,8 @@ function EventMarkerItem({
   depthKm,
   enableAnimation = true,
   isActive = false,
-  onClick
+  onClick,
+  isVisible = true
 }) {
   // Basic coordinate guard; evaluated but not returned yet (hooks must run first)
   const hasValidCoords = Number.isFinite(lat) && Number.isFinite(lng);
@@ -171,7 +172,7 @@ function EventMarkerItem({
     return [magText, timeText].filter(Boolean).join(' • ');
   }, [mag, time]);
 
-
+  if(!isVisible) return null;
 
   // If bad coords slipped through, skip rendering after hooks have been called
   if (!hasValidCoords) {

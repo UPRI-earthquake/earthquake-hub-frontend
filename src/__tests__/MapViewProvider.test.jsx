@@ -1,11 +1,12 @@
 import React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render as renderUI, screen, waitFor } from '@testing-library/react';
 import { Map as LeafletMap, Marker } from 'leaflet';
 import { MapContainer } from 'react-leaflet';
 import { Provider } from 'react-redux';
 import { createStore } from 'redux';
 import { vi } from 'vitest';
+import { sendAPIRequestFromReactQuery } from '@/shared/api';
 import { MapViewProvider } from '@/features/map/contexts/MapViewContext';
 import RemoteEarthquakesDataHandler from '@/features/map/data/remote/RemoteEarthquakesDataHandler';
 import RemoteStationsDataHandler from '@/features/map/data/remote/RemoteStationsDataHandler';
@@ -14,11 +15,23 @@ import MapView from '@/features/map/ui/components/MapView';
 import StationMarkers from '@/features/map/ui/components/canvas/overlays/markers/StationMarkers';
 import StationsPanel from '@/features/map/ui/components/floating/panels/stations/StationsPanel';
 import markerStyles from '@/features/map/ui/styles/canvas/overlays/markers/StationMarkerItem.module.css';
+import { UserLocationContext } from '@/shared/contexts/UserLocationContext';
 
+vi.mock('@/shared/api', async (importOriginal) => ({
+  ...await importOriginal(),
+  sendAPIRequestFromReactQuery: vi.fn(),
+}));
 vi.mock('@/features/map/ui/components/canvas/MapCanvas', () => ({ default: () => null }));
 vi.mock('@/features/map/ui/components/floating/panels/FloatingPanels', () => ({
   default: () => <div data-testid="floating-panels" />,
 }));
+
+function render(ui) {
+  const value = { userLocation: undefined, requestUserLocation: vi.fn().mockResolvedValue(undefined) };
+  return renderUI(ui, {
+    wrapper: ({ children }) => <UserLocationContext.Provider value={value}>{children}</UserLocationContext.Provider>,
+  });
+}
 
 function BasemapControl() {
   const { activeBase, setActiveBase } = useMapView();
@@ -39,6 +52,10 @@ function mockEventSource() {
 function sendStreamEvent(stream, name, data) {
   stream.dispatchEvent(new MessageEvent(name, { data: JSON.stringify(data) }));
 }
+
+beforeEach(() => {
+  sendAPIRequestFromReactQuery.mockResolvedValue({ payload: null });
+});
 
 afterEach(() => {
   vi.restoreAllMocks();

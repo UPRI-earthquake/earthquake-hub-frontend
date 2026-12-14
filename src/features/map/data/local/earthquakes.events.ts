@@ -9,6 +9,15 @@ export class EarthquakeUpdateListEvent extends Event {
   }
 }
 
+export class EarthquakeNewlyAddedEvent extends Event {
+  earthquake: EarthquakeShortInfo;
+
+  constructor(earthquake: EarthquakeShortInfo) {
+    super("new");
+    this.earthquake = earthquake;
+  }
+}
+
 export class EarthquakeUpdateActiveListEvent extends Event {
   activeEarthquakes: Set<string>;
 

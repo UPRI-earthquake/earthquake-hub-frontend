@@ -1,8 +1,14 @@
-import { useCallback, createContext, useEffect, useState, useRef } from "react";
-import { EarthquakesDataFilter, EarthquakeShortInfo } from "../types/earthquake";
+import { useCallback, createContext, useEffect, useState, useRef, useMemo } from "react";
+import { EarthquakesDataFilter, EarthquakeShortInfo, RecentNearbyEQ } from "../types/earthquake";
 import useMapView from "../hooks/useMapView";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient, UseQueryResult } from "@tanstack/react-query";
 import { EarthquakePopupRef } from "../ui/components/canvas/overlays/popups/EarthquakePopup";
+import { EarthquakeInfo } from "@/features/earthquake-details/types/earthquake";
+import { useRemoteGetRecentNearbyEQ } from "../data/remote/recentNearbyEQ";
+import useUserLocation from "@/shared/hooks/useUserLocation";
+import { isLatest } from "@/shared/utils/duration";
+import { formatRelativeTime } from "@/shared/utils/date";
+import { calculateDistance } from "@/shared/utils/distanceCalculator";
 
 
 interface EarthquakesContextType {
@@ -15,6 +21,15 @@ interface EarthquakesContextType {
   isLoading: boolean;
   fetchEarthquakes: () => void;
   showEarthquakePopup: (publicID: string) => void;
+
+  recentNearbyEQ: {
+    info?: RecentNearbyEQ | null;
+    isActive?: boolean;
+    distanceKM?: string;
+    magnitude?: string;
+    timeLapsed?: string;
+    locationName?: string;
+  }
 }
 
 export const EarthquakesContext = createContext<EarthquakesContextType | undefined>(undefined);
@@ -62,6 +77,10 @@ export function EarthquakesProvider({ children }: { children: React.ReactNode}) 
     const initialStates = earthquakesDataHandler.getStatus();
     setIsPending(initialStates.isPending);
     setIsLoading(initialStates.isLoading);
+
+
+    const onNewlyAddedListener = earthquakesDataHandler.addEventListener(
+      "new", () => remoteRecentNearbyEQ.refetch());
     
 
     const onUpdateListListener = earthquakesDataHandler.addEventListener(
@@ -81,6 +100,7 @@ export function EarthquakesProvider({ children }: { children: React.ReactNode}) 
 
 
     return (() => {
+      earthquakesDataHandler.removeEventListener("new", onNewlyAddedListener);
       earthquakesDataHandler.removeEventListener("update-list", onUpdateListListener);
       earthquakesDataHandler.removeEventListener("update-active-list", onUpdateActiveListListener);
       earthquakesDataHandler.removeEventListener("update-status", onUpdateStatusListener);
@@ -100,6 +120,45 @@ export function EarthquakesProvider({ children }: { children: React.ReactNode}) 
 
     popupRef.current?.open(earthquakeDetails);
   }, [earthquakes]);
+
+
+  // ====== RECENT NEARBY EARTHQUAKES ====== /
+  const { userLocation } = useUserLocation();
+  const remoteRecentNearbyEQ = useRemoteGetRecentNearbyEQ(userLocation?.latitude, userLocation?.longitude);
+  
+  const { data: recentNearbyEQ } = remoteRecentNearbyEQ;
+  const [ isRNEActive, setIsRNEActive ] = useState<boolean>(false); 
+  const [ rneTimeLapsed, setRNETimeLapsed ] = useState<string>();
+
+  const rneDistanceKM = useMemo(() => !!recentNearbyEQ && !!userLocation ? calculateDistance(
+    userLocation.latitude, userLocation.longitude,
+    recentNearbyEQ.latitude_value, recentNearbyEQ.longitude_value).toFixed(2) : null, [recentNearbyEQ]);
+
+  const rneMagnitude = useMemo(() => recentNearbyEQ?.magnitude_value.toFixed(1), [recentNearbyEQ]);
+
+  const rneLocationName = !!recentNearbyEQ && recentNearbyEQ.place && recentNearbyEQ.place !== "Unavailable" ?
+    recentNearbyEQ.place : (recentNearbyEQ?.text || "<Unnamed Location>");
+
+  useEffect(() => {
+    if(!recentNearbyEQ) {
+      setIsRNEActive(false);
+      setRNETimeLapsed(undefined);
+      return;
+    }
+
+    const updateActivity = () => {
+      setIsRNEActive(isLatest(recentNearbyEQ.OT, 60_000));
+      setRNETimeLapsed(formatRelativeTime(recentNearbyEQ.OT));
+    };
+    updateActivity();
+
+    // Check regularly (every 15s) whether current RNE is active
+    const interval = setInterval(updateActivity, 15_000);
+
+    return (() => clearInterval(interval));
+  }, [recentNearbyEQ]);
+  
+
   
   return (<EarthquakesContext.Provider value={{
     earthquakes, 
@@ -110,6 +169,15 @@ export function EarthquakesProvider({ children }: { children: React.ReactNode}) 
     isPending, 
     isLoading, 
     fetchEarthquakes,
-    showEarthquakePopup
+    showEarthquakePopup,
+
+    recentNearbyEQ: {
+      info: recentNearbyEQ,
+      isActive: isRNEActive,
+      distanceKM: rneDistanceKM,
+      magnitude: rneMagnitude,
+      timeLapsed: rneTimeLapsed,
+      locationName: rneLocationName
+    }
   }}>{children}</EarthquakesContext.Provider>);
 }

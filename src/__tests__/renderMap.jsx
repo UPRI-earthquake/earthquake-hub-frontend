@@ -11,9 +11,10 @@ vi.mock('@/features/map/ui/components/canvas/overlays/MapOverlays', () => ({
 }));
 
 export function renderMap() {
+  const mapRef = { current: null };
   return render(
     <Provider store={createStore((state = null) => state)}>
-      <MapViewContext.Provider value={{ activeBase: 'satellite', setActiveBase: vi.fn() }}>
+      <MapViewContext.Provider value={{ activeBase: 'satellite', setActiveBase: vi.fn(), mapRef }}>
         <MapCanvas />
       </MapViewContext.Provider>
     </Provider>,

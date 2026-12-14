@@ -1,10 +1,11 @@
-import React, { Suspense, lazy } from 'react';
+import React, { Suspense, lazy, useEffect } from 'react';
 import { BrowserRouter as Router, Route, Routes } from 'react-router-dom';
 import LoadingScreen from './shared/ui/components/LoadingScreen';
 import ConsentBanner from './shared/ui/components/ConsentBanner';
 import EarthquakeDetailsPage from './pages/EarthquakeDetailsPage';
 import MapPage from './pages/MapPage';
 import { AuthProvider } from './shared/services/account/context';
+import { UserLocationProvider } from './shared/contexts/UserLocationContext';
 
 // Lazy-load heavy routes to improve initial load
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage'));
@@ -17,18 +18,20 @@ const NotFoundPage = lazy(() => import('./pages/NotFoundPage'));
 function App() {
   return (
     <div className="App">
-      <AuthProvider>
-        <ConsentBanner />
-        <Router future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
-          <Suspense fallback={<LoadingScreen />}>
-            <Routes>
-              <Route path="/" element={<MapPage />} />
-              <Route path="/earthquake-detail" element={<EarthquakeDetailsPage />} />{/* Earthquake detail page route */}
-              <Route path="*" element={<NotFoundPage />} />
-            </Routes>
-          </Suspense>
-        </Router>
-      </AuthProvider>
+      <UserLocationProvider>
+        <AuthProvider>
+          <ConsentBanner />
+          <Router future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+            <Suspense fallback={<LoadingScreen />}>
+              <Routes>
+                <Route path="/" element={<MapPage />} />
+                <Route path="/earthquake-detail" element={<EarthquakeDetailsPage />} />{/* Earthquake detail page route */}
+                <Route path="*" element={<NotFoundPage />} />
+              </Routes>
+            </Suspense>
+          </Router>
+        </AuthProvider>
+      </UserLocationProvider>
     </div>
   );
 }
