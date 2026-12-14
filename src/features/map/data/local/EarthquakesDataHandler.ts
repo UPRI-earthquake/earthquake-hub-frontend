@@ -3,7 +3,7 @@ import { EarthquakeShortInfo, StreamEarthquake } from "../../types/earthquake";
 import { matchesEventFilters } from "../../services/eventFilters";
 import latestRangeDefaults from "../../utils/filters";
 import RemoteEarthquakesDataHandler from "../remote/RemoteEarthquakesDataHandler";
-import { EarthquakeUpdateActiveListEvent, EarthquakeUpdateEvent, EarthquakeUpdateFiltersEvent, EarthquakeUpdateListEvent, EarthquakeUpdateStatusEvent } from "./earthquakes.events";
+import { EarthquakeNewlyAddedEvent, EarthquakeUpdateActiveListEvent, EarthquakeUpdateEvent, EarthquakeUpdateFiltersEvent, EarthquakeUpdateListEvent, EarthquakeUpdateStatusEvent } from "./earthquakes.events";
 import { isLatest } from "@/shared/utils/duration";
 import { areSetsEqual } from "@/shared/utils/object";
 
@@ -18,6 +18,7 @@ interface EarthquakeFilters {
 
 type EarthquakeEventsMap = { 
   "update": EarthquakeUpdateEvent;
+  "new": EarthquakeNewlyAddedEvent;
   "update-list": EarthquakeUpdateListEvent;
   "update-active-list": EarthquakeUpdateActiveListEvent;
   "update-status": EarthquakeUpdateStatusEvent;
@@ -171,6 +172,7 @@ export default class EarthquakesDataHandler {
 
     this.pendingLiveEvents?.set(earthquakeData.publicID, earthquakeData);
     this.emitEvent(new EarthquakeUpdateListEvent(this.getEarthquakes()));
+    this.emitEvent(new EarthquakeNewlyAddedEvent({ ...earthquakeData }));
   }
 
   addEventListener<K extends keyof EarthquakeEventsMap>(type: K, listener: (event: EarthquakeEventsMap[K]) => void) {

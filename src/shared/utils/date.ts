@@ -36,7 +36,7 @@ export function formatRelativeTime(timestamp: string): string {
   const minutes = Math.floor(diffMs / 60000);
   const hours = Math.floor(diffMs / 3600000);
 
-  if (minutes < 3) return "Just now";
+  if (minutes < 2) return "Just now";
   if (minutes < 60) return `${minutes} mins ago`;
 
   if (hours < 24) {

@@ -10,6 +10,7 @@ import CircleWithBorder from '@/assets/circleWithBorder.svg?react';
 import { eqSizePx, themeFromMapContainer, eqDepthColor } from '../../../../../services/mapStyles';
 import { trackEvent } from '@/analytics';
 import { getAppEnvironment } from '@/config/env';
+import useRecentNearbyEQ from '@/features/map/hooks/useRecentNearbyEQ';
 
 
 /**
@@ -171,6 +172,9 @@ function EventMarkerItem({
     return [magText, timeText].filter(Boolean).join(' • ');
   }, [mag, time]);
 
+  // Do not show marker if it's the exact same eq event as RNE
+  const { earthquake: recentNearbyEQ } = useRecentNearbyEQ();
+  if(recentNearbyEQ?.publicID === publicID) return null;
 
 
   // If bad coords slipped through, skip rendering after hooks have been called

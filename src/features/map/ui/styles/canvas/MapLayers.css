@@ -465,3 +465,10 @@
 path.remote-geojson-layer {
   transition: stroke-width 180ms ease, opacity 180ms ease, stroke 180ms ease;
 }
+
+
+@media (max-width: 1100px) {
+  .mapShell[data-hasrne="true"] .leaflet-bottom.leaflet-right {
+    bottom: calc(var(--leaflet-bottom-offset, 0px) + 90px) !important;
+  }
+}

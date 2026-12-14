@@ -1,8 +1,11 @@
 import { useCallback, createContext, useEffect, useState, useRef } from "react";
 import { EarthquakesDataFilter, EarthquakeShortInfo } from "../types/earthquake";
 import useMapView from "../hooks/useMapView";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient, UseQueryResult } from "@tanstack/react-query";
 import { EarthquakePopupRef } from "../ui/components/canvas/overlays/popups/EarthquakePopup";
+import { EarthquakeInfo } from "@/features/earthquake-details/types/earthquake";
+import { useRemoteGetRecentNearbyEQ } from "../data/remote/recentNearbyEQ";
+import useUserLocation from "../hooks/useUserLocation";
 
 
 interface EarthquakesContextType {
@@ -15,6 +18,8 @@ interface EarthquakesContextType {
   isLoading: boolean;
   fetchEarthquakes: () => void;
   showEarthquakePopup: (publicID: string) => void;
+
+  remoteRecentNearbyEQ: UseQueryResult<EarthquakeInfo, unknown>;
 }
 
 export const EarthquakesContext = createContext<EarthquakesContextType | undefined>(undefined);
@@ -62,6 +67,10 @@ export function EarthquakesProvider({ children }: { children: React.ReactNode}) 
     const initialStates = earthquakesDataHandler.getStatus();
     setIsPending(initialStates.isPending);
     setIsLoading(initialStates.isLoading);
+
+
+    const onNewlyAddedListener = earthquakesDataHandler.addEventListener(
+      "new", () => remoteRecentNearbyEQ.refetch());
     
 
     const onUpdateListListener = earthquakesDataHandler.addEventListener(
@@ -81,6 +90,7 @@ export function EarthquakesProvider({ children }: { children: React.ReactNode}) 
 
 
     return (() => {
+      earthquakesDataHandler.removeEventListener("new", onNewlyAddedListener);
       earthquakesDataHandler.removeEventListener("update-list", onUpdateListListener);
       earthquakesDataHandler.removeEventListener("update-active-list", onUpdateActiveListListener);
       earthquakesDataHandler.removeEventListener("update-status", onUpdateStatusListener);
@@ -100,6 +110,10 @@ export function EarthquakesProvider({ children }: { children: React.ReactNode}) 
 
     popupRef.current?.open(earthquakeDetails);
   }, [earthquakes]);
+
+  const { userLocation } = useUserLocation();
+  const remoteRecentNearbyEQ = useRemoteGetRecentNearbyEQ(userLocation?.latitude, userLocation?.longitude);
+  
   
   return (<EarthquakesContext.Provider value={{
     earthquakes, 
@@ -110,6 +124,8 @@ export function EarthquakesProvider({ children }: { children: React.ReactNode}) 
     isPending, 
     isLoading, 
     fetchEarthquakes,
-    showEarthquakePopup
+    showEarthquakePopup,
+
+    remoteRecentNearbyEQ
   }}>{children}</EarthquakesContext.Provider>);
 }

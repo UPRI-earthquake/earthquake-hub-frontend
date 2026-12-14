@@ -14,16 +14,7 @@ import useRecentNearbyEQ from "@/features/map/hooks/useRecentNearbyEQ";
 export default function RecentNearbyEQBar() {
   const { mapRef } = useMapView();
 
-  const { earthquake: eq } = useRecentNearbyEQ();
-
-  const userLocation = {
-    latitude: 14.657752725858819, 
-    longitude: 121.07089495982491
-  };
-
-  const eqDistance = calculateDistance(
-    userLocation.latitude, userLocation.longitude,
-    eq.latitude_value, eq.longitude_value).toFixed(2);
+  const { earthquake: eq, isActive, distanceKM, magnitude, timeLapsed, locationName } = useRecentNearbyEQ();
 
   const locateEq = () => {
     mapRef.current?.flyTo([ eq.latitude_value, eq.longitude_value ], 11);
@@ -32,7 +23,7 @@ export default function RecentNearbyEQBar() {
   if(!eq) return (<></>);
 
   return (
-    <div className={styles.barContainer}>
+    <div className={styles.barContainer} data-active={isActive}>
       <header className={styles.barHeader}>
         <span>RECENT NEARBY EARTHQUAKE</span>
       </header>
@@ -48,23 +39,25 @@ export default function RecentNearbyEQBar() {
         <section className={styles.locSection}>
           <TbLocation className={styles.sectionIcon}/>
           <div>
-            <div className={styles.location}>near <strong>{eq.place}</strong></div>
-            <div className={styles.locationRelative}>~{eqDistance}km away</div>
+            <div className={styles.location}>near <strong>{locationName}</strong></div>
+            <div className={styles.locationRelative}>~{distanceKM}km away</div>
           </div>
         </section>
         <section className={styles.magSection}>
-          <div className={styles.magnitude}>M{eq.magnitude_value}</div>
+          <div className={styles.magnitude}>M{magnitude}</div>
         </section>
         <section className={styles.timeSection}>
           <FaClock className={styles.sectionIcon} />
           <div>
             <div className={styles.timestamp}>{formatTimestamp(eq.OT)}</div>
-            <div className={styles.timeRelative}>{formatRelativeTime(eq.OT)}</div>
+            <div className={styles.timeRelative}>{timeLapsed}</div>
           </div>
         </section>
         <section className={styles.actionsSection}>
-            <Button className={styles.infoBtn} title="View earthquake details"><TbInfoCircle size={20} /></Button>
-            <Button className={styles.locateBtn} onClick={locateEq} title="Locate earthquake on map"><FaMapPin /> Locate in Map</Button>
+            <a target="_blank" href={`/earthquake-detail?id=${eq.publicID}`}>
+              <Button className={styles.infoBtn} title="View earthquake details"><TbInfoCircle /><span>View details</span></Button>
+            </a>
+            <Button className={styles.locateBtn} onClick={locateEq} title="Locate earthquake on map"><FaMapPin /><span> Locate in Map</span></Button>
         </section>
       </main>
     </div>

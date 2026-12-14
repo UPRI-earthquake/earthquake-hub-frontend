@@ -7,12 +7,15 @@ import FloatingPanels from "./floating/panels/FloatingPanels";
 
 import "../styles/MapView.css";
 import RecentNearbyEQBar from "./floating/RecentNearbyEQBar";
+import useRecentNearbyEQ from "../../hooks/useRecentNearbyEQ";
 
 export default function MapView() {
   const { isMobileLandscape, isCompactPanels } = useDevice();
   const [panelOpen] = useState(!isCompactPanels);
   const { initializationStatus, disconnected, failedSnapshots, retrySnapshots, retryInitialization } = useMapView();
   const isRetrying = initializationStatus === "retrying";
+
+  const { earthquake: recentNearbyEarthquake } = useRecentNearbyEQ();
 
   return (<div
     className="App-body"
@@ -24,6 +27,7 @@ export default function MapView() {
   >
       <div
         className="mapShell"
+        data-hasrne={!!recentNearbyEarthquake}
         data-mobile-landscape={isMobileLandscape ? '1' : '0'}
         data-panel-open={panelOpen ? '1' : '0'}
       >
@@ -41,12 +45,12 @@ export default function MapView() {
 
       {initializationStatus === "ready" && disconnected && (
         <Toast message="Live updates are disconnected. Showing the latest available map data."
-          toastType="warning" placement="bottom" action={{ label: "Reconnect", onClick: retryInitialization }} />
+          toastType="warning" action={{ label: "Reconnect", onClick: retryInitialization }} />
       )}
 
       {initializationStatus === "ready" && !disconnected && failedSnapshots.length > 0 && (
         <Toast message={`Could not refresh ${failedSnapshots.join(" and ")}. Displayed data may be out of date.`}
-          toastType="warning" placement="bottom" action={{ label: "Retry", onClick: retrySnapshots }} />
+          toastType="warning" action={{ label: "Retry", onClick: retrySnapshots }} />
       )}
 
       {/* Error message toast (retryable) when initialization fails */}
@@ -54,7 +58,7 @@ export default function MapView() {
         <Toast
           message={isRetrying ? "Retrying map data…" : "Unable to load map data. Please try again."}
           toastType="error"
-          placement="bottom"
+        
           action={{ label: "Retry", onClick: retryInitialization, disabled: isRetrying }}
         />
       )}
